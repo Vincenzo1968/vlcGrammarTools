@@ -4,17 +4,18 @@
 
 ## Features
 
-- **Automatic Grammar Classification**: Parses a BNF-style grammar file (`.grm`) and automatically detects whether it belongs to the **LL(1)** or **LALR(1)** class (reporting syntax/lexical errors or unsupported grammars).
+- **Automatic Grammar Classification**: Parses a BNF-style grammar file (`.grm`) and automatically detects whether it belongs to the **LL(1)** or **LALR(1)** class (reporting syntax/lexical errors, undefined/non-productive symbols, or unsupported grammars).
 - **Bidirectional Conversion (`LL(1)` ↔ `LALR(1)`)**:
   - **LALR(1) → LL(1)**: Performs indirect and immediate left-recursion elimination followed by iterative left factoring, verifying the resulting LL(1) parsing table.
-  - **LL(1) → LALR(1)**: Builds the canonical LR(0) item sets, propagates LALR(1) lookaheads, and constructs the `ACTION` / `GOTO` parsing tables.
+  - **LL(1) → LALR(1)**: Builds the canonical LR(0) item sets, propagates LALR(1) lookaheads, and constructs the `ACTION` / `GOTO` parsing tables (reporting any LALR(1) merge conflicts if the LL(1) grammar is not LALR(1)).
 - **Rich HTML Reports**: Generates standalone HTML documents with embedded CSS showing productions, `Nullable` / `FIRST` / `FOLLOW` sets, canonical LALR(1) states, parsing tables, and step-by-step conversion logs.
 - **Reentrant & Thread-Safe C Code Generation**: Outputs pure, global-free C parsers (`ParseLL1(yyscan_t, YYSTYPE*)` / `ParseLALR1(yyscan_t, YYSTYPE*)`) and driver routines for both LL(1) and LALR(1) grammars.
-- **Safe Output Management**: Automatically saves generated `.html` and `.c` files into the `output/` directory inside the current working directory, appending `(2)`, `(3)`, etc. instead of overwriting existing files.
+- **Safe Output Management**: By default, saves generated `.html` and `.c` files into the `output/` directory inside the current working directory, appending `(2)`, `(3)`, etc. instead of overwriting existing files. If `-o` contains a path separator (`/`), the given path prefix is used directly.
 
 ## Grammar Syntax and Case Convention
 
 - Rules follow BNF style: `lhs : alt1 | alt2 ;` (empty production: `a : ;`).
+- C-style comments (`// line` and `/* block */`) are supported.
 - Quoted literals (`'a'`, `"foo"`) are always **terminals**.
 - **Identifier case convention**: the **first unquoted identifier** in the grammar decides the case convention for all unquoted identifiers:
   - If the first symbol starts with a lowercase letter (`a`–`z`), lowercase identifiers are **non-terminals** and uppercase identifiers are **terminals**.
@@ -24,7 +25,7 @@
 
 When `--make_c_parser` is specified, `vlcGrammarTools` supports optional C semantic actions embedded in `.grm` files (if `--make_c_parser` is omitted, semantic actions are ignored and only the HTML report is generated):
 
-- **Prologue (`%{ ... %}`)**: Optional C headers, macros (such as `#define YYSTYPE double`), and helper declarations at the top of the file.
+- **Prologue (`%{ ... %}`)**: Optional C headers, macros (such as `#define YYSTYPE double` or a custom `struct`), and helper declarations at the top of the file.
 - **Rule Actions (`{ ... }`)**: Optional C blocks at the end of any production alternative using `$$` for the left-hand side value and `$1`, `$2`, ..., `$n` for right-hand side symbols.
 - **Epilogue (`%% ...`)**: Optional C code (`yylex()`, `yyerror()`, `main()`) placed after a trailing `%%` separator.
 
@@ -38,6 +39,13 @@ See [`grammar_src/calc_actions.grm`](grammar_src/calc_actions.grm) for a complet
 autoreconf --install
 ./configure
 make
+make check
+```
+
+To verify VPATH out-of-tree building, packaging, and installation:
+
+```bash
+make distcheck
 ```
 
 ## How to Use
@@ -55,7 +63,7 @@ Run the executable from the project root (or specify the path to your grammar fi
 | `-h` | `--help` | Display usage information and exit |
 | `-v` | `--version` | Display program version and exit |
 | `-i` | `--info` | Display license information and exit |
-| `-o <name>` | `--output <name>` | Set custom output base filename (without extension) |
+| `-o <name>` | `--output <name>` | Set custom output base filename or path prefix (without extension) |
 | | `--make_c_parser` | Generate the C parser source file (including semantic actions) |
 | `-c` | `--convert` | Automatically convert `LL(1)` ↔ `LALR(1)` to the opposite format |
 | | `--to-ll1` | Force conversion and code generation for an **LL(1)** parser |
@@ -63,12 +71,11 @@ Run the executable from the project root (or specify the path to your grammar fi
 
 ### Examples
 
-```markdown
 1. **Analyze a grammar and generate the HTML report using its native class (`LL(1)` or `LALR(1)`):**
    ```bash
    ./src/vlcGrammarTools grammar_src/grammar_001.grm
-    ```
-     
+   ```
+
 2. **Convert an `LALR(1)` grammar into `LL(1)` and generate a step-by-step HTML report:**
    ```bash
    ./src/vlcGrammarTools -c -o converted_ll1 grammar_src/grammar_022.grm
@@ -86,7 +93,7 @@ Run the executable from the project root (or specify the path to your grammar fi
    ./output/calc_demo
    ```
 
-## Generated parsers: reentrancy, thread-safety and robustness
+## Generated Parsers: Reentrancy, Thread-Safety and Robustness
 
 The C parsers produced with `--make_c_parser` (both LL(1) and LALR(1)) are:
 
@@ -102,27 +109,28 @@ The C parsers produced with `--make_c_parser` (both LL(1) and LALR(1)) are:
 - **Bison-compatible semantic actions** — `$$` and `$1..$k` placeholders are
   translated to direct stack accesses.
 
-### Testing generated parsers on long or deep inputs
+## Running the Test Suite (Valgrind, ThreadSanitizer, ASan + UBSan)
+
+Run the full test suite (`edge_cases_test.sh`, `test_long_inputs.sh`, and `valgrind_test.sh`) via:
 
 ```bash
-./tests/test_long_inputs.sh [path/to/grammar.grm]
+make check
 ```
 
-The script generates inputs with up to 10,000 operators and 5,000 nested
-parentheses, compiles the parser, runs the suite, and (if Valgrind is
-installed) checks for memory leaks. Example:
+Individual scripts can also be executed directly from the project root:
 
 ```bash
+./tests/edge_cases_test.sh
 ./tests/test_long_inputs.sh                                  # default: calc_actions.grm
 ./tests/test_long_inputs.sh grammar_src/expr_ll1.grm         # LL(1) parser
+./tests/valgrind_test.sh
 ```
 
-## Running Memory Tests (Valgrind)
-
-To verify that there are no memory leaks or invalid memory accesses across all parsing and conversion paths, run the included Valgrind test suite:
+To run the test suite under AddressSanitizer and UndefinedBehaviorSanitizer:
 
 ```bash
-./tests/valgrind_test.sh
+./configure CFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer"
+make clean && make && VLC_NO_VALGRIND=1 make check
 ```
 
 ## License
