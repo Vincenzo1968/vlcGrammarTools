@@ -45,3 +45,4 @@ test-suite.log
 tests/*.log
 tests/*.trs
 *.tar.gz
+.github/
