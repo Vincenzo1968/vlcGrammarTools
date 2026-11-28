@@ -26,6 +26,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "ast.h"
+#include "strbuf.h"
 
 void InitTables(Tables *pTables)
 {
@@ -1429,50 +1430,31 @@ int MakeHtmlFile(Tables *pTables, const char *szFileName)
 
 #define NT_OFFSET 1000
 
-static int AppendStrBuf(char **buf, size_t *len, size_t *cap, const char *s, size_t slen)
-{
-	while (*len + slen + 1 > *cap)
-	{
-		size_t newCap = (*cap) * 2;
-		char *tmp = (char *)realloc(*buf, newCap);
-		if (!tmp) return 0;
-		*buf = tmp;
-		*cap = newCap;
-	}
-	memcpy(*buf + *len, s, slen);
-	*len += slen;
-	(*buf)[*len] = '\0';
-	return 1;
-}
-
 char* TranslateSemanticAction(const char *rawCode, int rhsLen, const char *lhsExpr, const char *rhsFmt)
 {
 	if (!rawCode) return NULL;
-	size_t cap = strlen(rawCode) * 2 + 128, len = 0;
-	char *out = (char *)malloc(cap);
-	if (!out) return NULL;
-	out[0] = '\0';
+	StrBuf out;
+	StrBufInit(&out);
 
 	int inStr = 0, inChar = 0, inLineCmt = 0, inBlkCmt = 0;
 	const char *p = rawCode;
-	size_t lhsLen = strlen(lhsExpr);
 
 	while (*p != '\0')
 	{
-		if (inLineCmt) { if (*p == '\n') inLineCmt = 0; if (!AppendStrBuf(&out, &len, &cap, p++, 1)) { free(out); return NULL; } continue; }
-		if (inBlkCmt) { if (*p == '*' && *(p+1) == '/') { if (!AppendStrBuf(&out, &len, &cap, p, 2)) { free(out); return NULL; } p += 2; inBlkCmt = 0; continue; } if (!AppendStrBuf(&out, &len, &cap, p++, 1)) { free(out); return NULL; } continue; }
-		if (inStr) { if (*p == '\\' && *(p+1)) { if (!AppendStrBuf(&out, &len, &cap, p, 2)) { free(out); return NULL; } p += 2; continue; } if (*p == '"') inStr = 0; if (!AppendStrBuf(&out, &len, &cap, p++, 1)) { free(out); return NULL; } continue; }
-		if (inChar) { if (*p == '\\' && *(p+1)) { if (!AppendStrBuf(&out, &len, &cap, p, 2)) { free(out); return NULL; } p += 2; continue; } if (*p == '\'') inChar = 0; if (!AppendStrBuf(&out, &len, &cap, p++, 1)) { free(out); return NULL; } continue; }
-		if (*p == '/' && *(p+1) == '/') { inLineCmt = 1; if (!AppendStrBuf(&out, &len, &cap, p, 2)) { free(out); return NULL; } p += 2; continue; }
-		if (*p == '/' && *(p+1) == '*') { inBlkCmt = 1; if (!AppendStrBuf(&out, &len, &cap, p, 2)) { free(out); return NULL; } p += 2; continue; }
-		if (*p == '"') { inStr = 1; if (!AppendStrBuf(&out, &len, &cap, p++, 1)) { free(out); return NULL; } continue; }
-		if (*p == '\'') { inChar = 1; if (!AppendStrBuf(&out, &len, &cap, p++, 1)) { free(out); return NULL; } continue; }
+		if (inLineCmt) { if (*p == '\n') inLineCmt = 0; StrBufAppendN(&out, p++, 1); continue; }
+		if (inBlkCmt) { if (*p == '*' && *(p+1) == '/') { StrBufAppendN(&out, p, 2); p += 2; inBlkCmt = 0; continue; } StrBufAppendN(&out, p++, 1); continue; }
+		if (inStr) { if (*p == '\\' && *(p+1)) { StrBufAppendN(&out, p, 2); p += 2; continue; } if (*p == '"') inStr = 0; StrBufAppendN(&out, p++, 1); continue; }
+		if (inChar) { if (*p == '\\' && *(p+1)) { StrBufAppendN(&out, p, 2); p += 2; continue; } if (*p == '\'') inChar = 0; StrBufAppendN(&out, p++, 1); continue; }
+		if (*p == '/' && *(p+1) == '/') { inLineCmt = 1; StrBufAppendN(&out, p, 2); p += 2; continue; }
+		if (*p == '/' && *(p+1) == '*') { inBlkCmt = 1; StrBufAppendN(&out, p, 2); p += 2; continue; }
+		if (*p == '"') { inStr = 1; StrBufAppendN(&out, p++, 1); continue; }
+		if (*p == '\'') { inChar = 1; StrBufAppendN(&out, p++, 1); continue; }
 
 		if (*p == '$')
 		{
 			if (*(p+1) == '$')
 			{
-				if (!AppendStrBuf(&out, &len, &cap, lhsExpr, lhsLen)) { free(out); return NULL; }
+				StrBufAppend(&out, lhsExpr);
 				p += 2;
 				continue;
 			}
@@ -1485,21 +1467,21 @@ char* TranslateSemanticAction(const char *rawCode, int rhsLen, const char *lhsEx
 				if (idx >= 1 && idx <= rhsLen)
 				{
 					int n = snprintf(tmp, sizeof(tmp), rhsFmt, (int)idx);
-					if (n < 0 || !AppendStrBuf(&out, &len, &cap, tmp, (size_t)n)) { free(out); return NULL; }
+					if (n >= 0) StrBufAppend(&out, tmp);
 				}
 				else
 				{
 					fprintf(stderr, "Warning: semantic placeholder $%ld out of range (1..%d).\n", idx, rhsLen);
 					int n = snprintf(tmp, sizeof(tmp), "((YYSTYPE){0} /* invalid $%ld */)", idx);
-					if (n < 0 || !AppendStrBuf(&out, &len, &cap, tmp, (size_t)n)) { free(out); return NULL; }
+					if (n >= 0) StrBufAppend(&out, tmp);
 				}
 				p = endp;
 				continue;
 			}
 		}
-		if (!AppendStrBuf(&out, &len, &cap, p++, 1)) { free(out); return NULL; }
+		StrBufAppendN(&out, p++, 1);
 	}
-	return out;
+	return StrBufDetach(&out);
 }
 
 int MakeCFile(Tables *pTables, const char *szFileName)

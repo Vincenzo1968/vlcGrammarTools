@@ -27,6 +27,7 @@
 #include "parser.h"
 #include "symtab.h"
 #include "ast.h"
+#include "strbuf.h"
 
 int InitParser(ParserParams *pp)
 {
@@ -100,76 +101,34 @@ static int EnsureStackSpace(ParserParams *pp)
 	return 1;
 }
 
-static int AppendDynStr(char **pBuf, size_t *pLen, size_t *pCap, const char *s, size_t sLen)
-{
-	if ( sLen > SIZE_MAX - *pLen - 1 )
-		return 0;
-	size_t needed = *pLen + sLen + 1;
-	if ( needed > *pCap )
-	{
-		size_t newCap = (*pCap > 0) ? *pCap : 256;
-		while ( newCap < needed )
-		{
-			if ( newCap > SIZE_MAX / 2 ) { newCap = needed; break; }
-			newCap *= 2;
-		}
-		char *tmp = (char *)realloc(*pBuf, newCap);
-		if ( !tmp )
-			return 0;
-		*pBuf = tmp;
-		*pCap = newCap;
-	}
-	memcpy(*pBuf + *pLen, s, sLen);
-	*pLen += sLen;
-	(*pBuf)[*pLen] = '\0';
-	return 1;
-}
-
 static char *BuildCanonicalProdKey(const ParserParams *pp)
 {
-	size_t cap = 256, len = 0;
-	char *key = (char *)malloc(cap);
-	if ( !key ) return NULL;
-	key[0] = '\0';
+	StrBuf key;
+	StrBufInit(&key);
 
 	char tok[32];
-	int n = snprintf(tok, sizeof(tok), "N%d", pp->stack[0] - 10000);
-	if ( n < 0 || !AppendDynStr(&key, &len, &cap, tok, (size_t)n) )
-	{
-		free(key);
-		return NULL;
-	}
+	snprintf(tok, sizeof(tok), "N%d", pp->stack[0] - 10000);
+	StrBufAppend(&key, tok);
 
 	for ( int x = 1; x <= pp->top; x++ )
 	{
 		int id = pp->stack[x];
 		if ( id >= 10000 )
-			n = snprintf(tok, sizeof(tok), ":N%d", id - 10000);
+			snprintf(tok, sizeof(tok), ":N%d", id - 10000);
 		else
-			n = snprintf(tok, sizeof(tok), ":T%d", id);
-		if ( n < 0 || !AppendDynStr(&key, &len, &cap, tok, (size_t)n) )
-		{
-			free(key);
-			return NULL;
-		}
+			snprintf(tok, sizeof(tok), ":T%d", id);
+		StrBufAppend(&key, tok);
 	}
-	return key;
+	return StrBufDetach(&key);
 }
 
 static char *BuildReadableProd(const ParserParams *pp)
 {
-	size_t cap = 256, len = 0;
-	char *str = (char *)malloc(cap);
-	if ( !str ) return NULL;
-	str[0] = '\0';
+	StrBuf str;
+	StrBufInit(&str);
 
-	const char *lhs = pp->pTables->aNonTerminals[pp->stack[0] - 10000].strLexeme;
-	if ( !AppendDynStr(&str, &len, &cap, lhs, strlen(lhs)) ||
-	     !AppendDynStr(&str, &len, &cap, " -> ", 4) )
-	{
-		free(str);
-		return NULL;
-	}
+	StrBufAppend(&str, pp->pTables->aNonTerminals[pp->stack[0] - 10000].strLexeme);
+	StrBufAppend(&str, " -> ");
 
 	for ( int x = 1; x <= pp->top; x++ )
 	{
@@ -177,14 +136,10 @@ static char *BuildReadableProd(const ParserParams *pp)
 		const char *lex = (id >= 10000)
 			? pp->pTables->aNonTerminals[id - 10000].strLexeme
 			: pp->pTables->aTerminals[id].strLexeme;
-		if ( !AppendDynStr(&str, &len, &cap, lex, strlen(lex)) ||
-		     !AppendDynStr(&str, &len, &cap, " ", 1) )
-		{
-			free(str);
-			return NULL;
-		}
+		StrBufAppend(&str, lex);
+		StrBufAppend(&str, " ");
 	}
-	return str;
+	return StrBufDetach(&str);
 }
 
 int FindOrInsertSymbol(char *lexeme, int type, ParserParams *pp)

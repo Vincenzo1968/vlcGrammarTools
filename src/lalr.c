@@ -22,6 +22,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "lalr.h"
+#include "strbuf.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -29,82 +30,30 @@
 
 void InitConversionReport(ConversionReport *pRep) { memset(pRep, 0, sizeof(ConversionReport)); }
 
-static int BufAppendStr(char **pBuf, size_t *pLen, size_t *pCap, const char *s, size_t sLen)
-{
-	if (!s) return 1;
-	if (sLen > SIZE_MAX - *pLen - 1)
-		return 0;
-	size_t needed = *pLen + sLen + 1;
-	if (needed > *pCap)
-	{
-		size_t newCap = (*pCap > 0) ? *pCap : 256;
-		while (newCap < needed)
-		{
-			if (newCap > SIZE_MAX / 2)
-			{
-				newCap = needed;
-				break;
-			}
-			newCap *= 2;
-		}
-		char *tmp = (char *)realloc(*pBuf, newCap);
-		if (!tmp)
-			return 0;
-		*pBuf = tmp;
-		*pCap = newCap;
-	}
-	memcpy(*pBuf + *pLen, s, sLen);
-	*pLen += sLen;
-	(*pBuf)[*pLen] = '\0';
-	return 1;
-}
-
 static char *SerializeGrammar(const Tables *pTables)
 {
-	size_t cap = 4096;
-	size_t len = 0;
-	char *buf = (char *)malloc(cap);
-	if (!buf)
-		return NULL;
-	*buf = '\0';
+	StrBuf buf;
+	StrBufInit(&buf);
 
 	for (int i = 0; i < pTables->countProds; i++)
 	{
-		const char *lhs = pTables->aProds[i].aSymbols[0].strLexeme;
-		if (!BufAppendStr(&buf, &len, &cap, lhs, strlen(lhs)) ||
-		    !BufAppendStr(&buf, &len, &cap, " -> ", 4))
-		{
-			free(buf);
-			return NULL;
-		}
+		StrBufAppend(&buf, pTables->aProds[i].aSymbols[0].strLexeme);
+		StrBufAppend(&buf, " -> ");
 		if (pTables->aProds[i].count == 1)
 		{
-			if (!BufAppendStr(&buf, &len, &cap, "ε", strlen("ε")))
-			{
-				free(buf);
-				return NULL;
-			}
+			StrBufAppend(&buf, "ε");
 		}
 		else
 		{
 			for (int j = 1; j < pTables->aProds[i].count; j++)
 			{
-				const char *sym = pTables->aProds[i].aSymbols[j].strLexeme;
-				if (!BufAppendStr(&buf, &len, &cap, sym, strlen(sym)) ||
-				    !BufAppendStr(&buf, &len, &cap, " ", 1))
-				{
-					free(buf);
-					return NULL;
-				}
+				StrBufAppend(&buf, pTables->aProds[i].aSymbols[j].strLexeme);
+				StrBufAppend(&buf, " ");
 			}
 		}
-		if (!BufAppendStr(&buf, &len, &cap, "\n", 1))
-		{
-			free(buf);
-			return NULL;
-		}
+		StrBufAppend(&buf, "\n");
 	}
-	return buf;
+	return StrBufDetach(&buf);
 }
 
 void AddConversionStep(ConversionReport *pRep, const char *title, const char *desc,
