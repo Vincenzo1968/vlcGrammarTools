@@ -3,8 +3,13 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+GRAMMAR_DIR="${GRAMMAR_DIR:-$ROOT_DIR/grammar_src}"
 
-if [ -x "$ROOT_DIR/src/vlcGrammarTools" ]; then
+if [ -n "${VLC_BIN:-}" ] && [ -x "$VLC_BIN" ]; then
+    :
+elif [ -x "$PWD/src/vlcGrammarTools" ]; then
+    VLC_BIN="$PWD/src/vlcGrammarTools"
+elif [ -x "$ROOT_DIR/src/vlcGrammarTools" ]; then
     VLC_BIN="$ROOT_DIR/src/vlcGrammarTools"
 elif command -v vlcGrammarTools >/dev/null 2>&1; then
     VLC_BIN="$(command -v vlcGrammarTools)"
@@ -20,9 +25,13 @@ PASS=0
 FAIL=0
 
 run_vg() {
-    valgrind --leak-check=full --show-leak-kinds=all \
-             --errors-for-leak-kinds=definite,indirect,possible \
-             --error-exitcode=99 --log-file="$TMP_DIR/vg.log" "$@"
+    if command -v valgrind >/dev/null 2>&1; then
+        valgrind --leak-check=full --show-leak-kinds=all \
+                 --errors-for-leak-kinds=definite,indirect,possible \
+                 --error-exitcode=99 --log-file="$TMP_DIR/vg.log" "$@"
+    else
+        "$@"
+    fi
 }
 
 pass() {
@@ -189,7 +198,7 @@ fi
 # 3. Conversione LALR(1) -> LL(1) (-c --make_c_parser): startSymbolId e reset azioni
 # ============================================================================
 echo "[TEST 3] Conversione -c su calc_actions.grm -> ParseLL1 parte da NT_expr"
-if run_vg "$VLC_BIN" -c --make_c_parser -o calc_to_ll1 "$ROOT_DIR/grammar_src/calc_actions.grm" >/dev/null; then
+if run_vg "$VLC_BIN" -c --make_c_parser -o calc_to_ll1 "$GRAMMAR_DIR/calc_actions.grm" >/dev/null; then
     START_NT=$(awk -F'= ' '/NT_expr =/{gsub(/,/,"",$2); print $2}' output/calc_to_ll1.c)
     if grep -q "LL_SYM_NT_BASE + ${START_NT};" output/calc_to_ll1.c && \
        ! grep -q "case " output/calc_to_ll1.c; then
@@ -335,10 +344,14 @@ stmt : IF expr THEN stmt
 expr : ID ;
 EOF
 
-if run_vg "$VLC_BIN" dangling_else.grm >/dev/null; then
-    pass "Dangling else gestito senza leak"
+set +e
+run_vg "$VLC_BIN" dangling_else.grm >/dev/null 2>&1
+RC=$?
+set -e
+if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ]; then
+    pass "Dangling else gestito senza leak (exit=$RC)"
 else
-    fail "Dangling else"
+    fail "Dangling else (exit=$RC)"
 fi
 
 cat << 'EOF' > unreachable_nt.grm
@@ -358,7 +371,7 @@ fi
 # 8. Input vuoto, token -1 e pResult==NULL su ParseLALR1
 # ============================================================================
 echo "[TEST 8] Input vuoto, token -1, pResult==NULL su ParseLALR1"
-run_vg "$VLC_BIN" --make_c_parser -o calc_edge "$ROOT_DIR/grammar_src/calc_actions.grm" >/dev/null
+run_vg "$VLC_BIN" --make_c_parser -o calc_edge "$GRAMMAR_DIR/calc_actions.grm" >/dev/null
 sed -E 's/^int main[[:space:]]*\(/int original_main(/' output/calc_edge.c > calc_edge_lib.c
 cat << 'EOF' > test_lalr_edge.c
 #include <stddef.h>
@@ -459,6 +472,157 @@ int main(void) {
     return (t1.ok && t2.ok) ? 0 : 1;
 }
 EOF
+
+# ============================================================================
+# 10. Regressioni critiche: epsilon-only, EOF in apici/escape, commento /** doc **/
+# ============================================================================
+echo "[TEST 10] Epsilon-only (s : ;), EOF in '/escape, commento /** doc **/"
+printf 's : ;\n' > eps_only.grm
+if run_vg "$VLC_BIN" -o eps_only eps_only.grm >/dev/null; then
+    pass "s : ; nessun double-free in ReallocArrays"
+else
+    fail "s : ;"
+fi
+
+printf "s : '" > eof_squote.grm
+set +e; run_vg "$VLC_BIN" eof_squote.grm >/dev/null 2>&1; RC1=$?; set -e
+printf 's : "ab\\' > eof_escape.grm
+set +e; run_vg "$VLC_BIN" eof_escape.grm >/dev/null 2>&1; RC2=$?; set -e
+if [ "$RC1" -ne 0 ] && [ "$RC1" -ne 99 ] && [ "$RC2" -ne 0 ] && [ "$RC2" -ne 99 ]; then
+    pass "EOF in apice/escape: nessuna lettura oltre buffer (exit=$RC1,$RC2)"
+else
+    fail "EOF in apice/escape (exit=$RC1,$RC2)"
+fi
+
+printf '/** doc **/\ns : "a" ;\n' > doc_comment.grm
+if run_vg "$VLC_BIN" -o doc_cmt doc_comment.grm >/dev/null; then
+    pass "Commento /** doc **/ accettato"
+else
+    fail "Commento /** doc **/"
+fi
+
+# ============================================================================
+# 11. SerializeGrammar (>1024 char) e collisione terminale/non-terminale
+# ============================================================================
+echo "[TEST 11] Produzione >1024 char con -c e collisione \"x\" vs x"
+python3 -c 'print("s : " + " ".join(["\"t\""]*400) + " ;\ns : \"u\" ;")' > long_prod.grm
+if run_vg "$VLC_BIN" -c -o long_prod long_prod.grm >/dev/null; then
+    pass "Produzione >1024 char serializzata senza overflow"
+else
+    fail "Produzione >1024 char"
+fi
+
+cat << 'EOF' > term_vs_nt.grm
+s : "x" | x ;
+x : "y" ;
+EOF
+if run_vg "$VLC_BIN" -o term_vs_nt term_vs_nt.grm >"$TMP_DIR/tvn.out" 2>"$TMP_DIR/tvn.err" && \
+   grep -q "3 Productions:" "$TMP_DIR/tvn.out"; then
+    pass "Terminale \"x\" e non-terminale x non collidono (3 produzioni)"
+else
+    fail "Collisione \"x\" vs x"
+fi
+
+# ============================================================================
+# 12. Controesempio LL(1) non LALR(1) + escaping HTML nel report di conversione
+# ============================================================================
+echo "[TEST 12] LL(1) non LALR(1) e escaping HTML/CSS nel report"
+cat << 'EOF' > ll1_not_lalr1.grm
+s : '(' x | e ']' | f ')' ;
+x : e ')' | f ']' ;
+e : a ;
+f : a ;
+a : ;
+EOF
+set +e
+run_vg "$VLC_BIN" -c --make_c_parser -o ll1_nl ll1_not_lalr1.grm >/dev/null 2>&1
+RC=$?
+set -e
+if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && [ ! -f output/ll1_nl.c ] && \
+   grep -q "<!DOCTYPE html>" output/ll1_nl.html && \
+   ! grep -q "2pxsolid" output/ll1_nl.html; then
+    pass "LL(1) non LALR(1): exit=$RC, nessun .c, HTML/CSS validi"
+else
+    fail "LL(1) non LALR(1) (exit=$RC)"
+fi
+
+cat << 'EOF' > html_conv_esc.grm
+s : s '<' | 'a' ;
+EOF
+if run_vg "$VLC_BIN" -c -o html_conv_esc html_conv_esc.grm >/dev/null && \
+   grep -q "&lt;" output/html_conv_esc.html; then
+    pass "Report HTML di conversione esegue escape di '<'"
+else
+    fail "Escaping HTML nel report di conversione"
+fi
+
+# ============================================================================
+# 13. Diagnostica errori: NT non definito, terminale a sinistra, path non scrivibile
+# ============================================================================
+echo "[TEST 13] NT non definito, terminale a sinistra, output non scrivibile"
+printf "s : foo 'a' ;\n" > undef_nt.grm
+set +e
+run_vg "$VLC_BIN" undef_nt.grm >"$TMP_DIR/undef.out" 2>"$TMP_DIR/undef.err"
+RC=$?
+set -e
+if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && grep -qi "never defined" "$TMP_DIR/undef.err"; then
+    pass "Non-terminale non definito rilevato (exit=$RC)"
+else
+    fail "Non-terminale non definito (exit=$RC)"
+fi
+
+printf "'a' : 'b' ;\n" > term_lhs.grm
+set +e
+run_vg "$VLC_BIN" term_lhs.grm >"$TMP_DIR/tlhs.out" 2>"$TMP_DIR/tlhs.err"
+RC=$?
+set -e
+if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && grep -qi "expected non-terminal" "$TMP_DIR/tlhs.err"; then
+    pass "Terminale a sinistra produce messaggio esplicito (exit=$RC)"
+else
+    fail "Terminale a sinistra (exit=$RC)"
+fi
+
+set +e
+run_vg "$VLC_BIN" -o ../../../nonexistent_dir_xyz/bad eps_only.grm >"$TMP_DIR/unw.out" 2>"$TMP_DIR/unw.err"
+RC=$?
+set -e
+if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && ! grep -qi "generated" "$TMP_DIR/unw.out"; then
+    pass "Output non scrivibile: exit=$RC, nessun falso 'File generated'"
+else
+    fail "Output non scrivibile (exit=$RC)"
+fi
+
+# ============================================================================
+# 14. YYSTYPE come struct
+# ============================================================================
+echo "[TEST 14] YYSTYPE definito come struct"
+cat << 'EOF' > struct_yystype.grm
+%{
+typedef struct { int v; } MyVal;
+#define YYSTYPE MyVal
+typedef struct { const char *input; size_t pos; } LexerState;
+%}
+s : 'a' { $$.v = $1.v + 1; } ;
+%%
+int yylex(YYSTYPE *yylval_param, yyscan_t yyscanner) {
+    LexerState *st = (LexerState *)yyscanner;
+    if (st->input[st->pos] == 'a') { st->pos++; yylval_param->v = 41; return TOK_a; }
+    return TOK_EOF;
+}
+void yyerror(yyscan_t yyscanner, const char *s) { (void)yyscanner; (void)s; }
+int main(void) {
+    LexerState st = { "a", 0 };
+    YYSTYPE res = {0};
+    return (ParseLL1(&st, &res) && res.v == 42) ? 0 : 1;
+}
+EOF
+if run_vg "$VLC_BIN" --make_c_parser -o struct_yys struct_yystype.grm >/dev/null && \
+   gcc -std=c11 -Wall -Wextra -pedantic -Werror -O2 output/struct_yys.c -o struct_yys_bin && \
+   run_vg ./struct_yys_bin; then
+    pass "YYSTYPE come struct compila (-Wall -Wextra -pedantic -Werror) ed esegue OK"
+else
+    fail "YYSTYPE come struct"
+fi
 
 if gcc -std=c11 -Wall -Wextra -pedantic -fsanitize=thread -g ll1_ts_lib.c tsan_ll1_test.c -o tsan_ll1_bin && \
    ./tsan_ll1_bin; then

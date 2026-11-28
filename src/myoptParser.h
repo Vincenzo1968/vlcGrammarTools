@@ -54,7 +54,6 @@
 #include <string.h>
 #include <ctype.h>
 #include <math.h>
-#include <malloc.h>
 #include <stdint.h>
 
 #ifndef __cplusplus

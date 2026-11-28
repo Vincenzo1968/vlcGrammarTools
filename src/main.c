@@ -3,7 +3,7 @@
 
    Author: Vincenzo Lo Cicero.
    e-mail: vincenzolocicero68@gmail.com
-         
+
    This file is part of vlcGrammarTools.
 
    vlcGrammarTools is free software: you can redistribute it and/or modify
@@ -17,7 +17,7 @@
    GNU General Public License for more details.
 
    You should have received a copy of the GNU General Public License
-   along with myoptParserLib.  If not, see <http://www.gnu.org/licenses/>.
+   along with vlcGrammarTools.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 #ifdef HAVE_CONFIG_H
@@ -76,7 +76,6 @@ static void MakeOutputNames(const char *szFileInput, const char *customBase,
         strncpy(baseName, customBase, sizeof(baseName) - 1);
         baseName[sizeof(baseName) - 1] = '\0';
     } else {
-        /* Extracts only the file name without the path (e.g. ../grammar_src/grammar_001.grm -> grammar_001) */
         const char *slash1 = strrchr(szFileInput, '/');
         const char *slash2 = strrchr(szFileInput, '\\');
         const char *fname = szFileInput;
@@ -113,23 +112,23 @@ static void PrintHelpInfo(myopt_Parser_t optParser)
 
 static void PrintLicenseInfo(void)
 {
-	printf("Copyright (C) 2013-2026 Vincenzo Lo Cicero.\n");
-	printf("\n");
-	printf("Author: Vincenzo Lo Cicero.\n");
-	printf("Email: vincenzolocicero68@gmail.com\n");
-	printf("\n");
-	printf("vlcGrammarTools is free software: you can redistribute it and/or modify\n");
-	printf("it under the terms of the GNU General Public License as published by\n");
-	printf("the Free Software Foundation, either version 3 of the License, or\n");
-	printf("(at your option) any later version.\n");
-	printf("\n");
-	printf("vlcGrammarTools is distributed in the hope that it will be useful,\n");
-	printf("but WITHOUT ANY WARRANTY; without even the implied warranty of\n");
-	printf("MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n");
-	printf("GNU General Public License for more details.\n");
-	printf("\n");	
-	printf("You should have received a copy of the GNU General Public License\n");
-	printf("along with myoptParserLib.  If not, see <http://www.gnu.org/licenses/>.\n");
+    printf("Copyright (C) 2013-2026 Vincenzo Lo Cicero.\n");
+    printf("\n");
+    printf("Author: Vincenzo Lo Cicero.\n");
+    printf("Email: vincenzolocicero68@gmail.com\n");
+    printf("\n");
+    printf("vlcGrammarTools is free software: you can redistribute it and/or modify\n");
+    printf("it under the terms of the GNU General Public License as published by\n");
+    printf("the Free Software Foundation, either version 3 of the License, or\n");
+    printf("(at your option) any later version.\n");
+    printf("\n");
+    printf("vlcGrammarTools is distributed in the hope that it will be useful,\n");
+    printf("but WITHOUT ANY WARRANTY; without even the implied warranty of\n");
+    printf("MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the\n");
+    printf("GNU General Public License for more details.\n");
+    printf("\n");
+    printf("You should have received a copy of the GNU General Public License\n");
+    printf("along with vlcGrammarTools.  If not, see <http://www.gnu.org/licenses/>.\n");
 }
 
 static void PrintVersionInfo(void)
@@ -153,10 +152,9 @@ int main(int argc, char **argv)
     optParser = myopt_InitParser();
     if (!optParser) {
         fprintf(stderr, "Error initializing myoptParser.\n");
-        return -1;
+        return 1;
     }
 
-    /* Group 0: General options */
     idGroupGeneral = myopt_AddGroup(optParser, "General options", false, false);
     myopt_AddOption(optParser, idGroupGeneral, 'h', "help",
                     "Show this help message and exit",
@@ -174,7 +172,6 @@ int main(int argc, char **argv)
                     "Generate the C parser source file (including semantic actions)",
                     false, MOB_OVERRIDE, 0, 0, "");
 
-    /* Group 1: Conversion modes (mutually exclusive, optional) */
     idGroupMode = myopt_AddGroup(optParser, "Grammar conversion", true, false);
     myopt_AddOption(optParser, idGroupMode, 'c', "convert",
                     "Automatically converts LL(1) <-> LALR(1) to the other format",
@@ -186,14 +183,13 @@ int main(int argc, char **argv)
                     "Force conversion and generation for LALR(1) parser",
                     false, MOB_OVERRIDE, 0, 0, "");
 
-    /* Positional argument: 1 .txt grammar file */
     myopt_SetPositionalArgsParams(optParser, "GRAMMAR_FILE", 0, 1, "string");
 
     bParseOpt = myopt_ParseArray(optParser, argc, argv);
     if (optParser->countInternalErrors > 0) {
         fprintf(stderr, "Internal options error: %s\n", optParser->strInternalErrors);
         myopt_FreeParser(optParser);
-        return -1;
+        return 1;
     }
 
     idHelp = myopt_LookupLong(optParser, "help");
@@ -222,7 +218,7 @@ int main(int argc, char **argv)
         if (optParser->strErrors[0] != '\0')
             fprintf(stderr, "%s\n", optParser->strErrors);
         myopt_FreeParser(optParser);
-        return -1;
+        return 1;
     }
 
     szFileInput = optParser->arrayPosArgs[0].strValue;
@@ -256,10 +252,10 @@ int main(int argc, char **argv)
     if (!ret || tables.countProds == 0) {
         FreeArrays(&tables);
         myopt_FreeParser(optParser);
-        return -1;
+        return 1;
     }
 
-    /* --- 2. ANALISI LL(1) E LALR(1) --- */
+    /* --- 2. LL(1) AND LALR(1) ANALYSIS --- */
     Ordina(&tables);
     MakeNullableSet(&tables);
     MakeFirstSets(&tables);
@@ -273,21 +269,21 @@ int main(int argc, char **argv)
     bool isLALR1 = (BuildLALR1(&tables, &lalr) && lalr.isLALR1);
 
     if (!isLL1 && !isLALR1) {
-        printf("Sorry, the grammar in file %s is not supported\n", szFileInput);
+        fprintf(stderr, "Error: the grammar in file '%s' is neither LL(1) nor LALR(1).\n", szFileInput);
         FreeLalrTables(&lalr, &tables);
         FreeArrays(&tables);
         myopt_FreeParser(optParser);
-        return 0;
+        return 1;
     }
 
-    /* Determines the type detected (LL(1) is a proper subset of LALR(1)) */
+    /* Note: LL(1) is a subset of LR(1), not necessarily LALR(1) */
     const char *detectedType = isLL1 ? "LL(1)" : "LALR(1)";
     printf("Grammar detected in file '%s': %s\n", szFileInput, detectedType);
 
     /* --- 3. TARGET DECISION & CONVERSION --- */
-    bool targetIsLALR1 = !isLL1; /* Default: keep the detected type */
+    bool targetIsLALR1 = !isLL1;
     if (optConvert) {
-        targetIsLALR1 = isLL1;   /* Inverti: LL(1)->LALR(1), LALR(1)->LL(1) */
+        targetIsLALR1 = isLL1;
     } else if (optToLALR1) {
         targetIsLALR1 = true;
     } else if (optToLL1) {
@@ -299,45 +295,72 @@ int main(int argc, char **argv)
     strcpy(report.sourceType, detectedType);
     strcpy(report.targetType, targetIsLALR1 ? "LALR(1)" : "LL(1)");
 
+    int exitCode = 0;
+
     if (!targetIsLALR1) {
-        /* Target: LL(1) */
         if (!isLL1) {
             printf("Conversion from LALR(1) to LL(1) in progress...\n");
             report.converted = 1;
             if (!ConvertLALRtoLL1(&tables, &report)) {
-                printf("Warning: The grammar cannot be converted to LL(1) without conflicts.\n");
-                MakeHtmlFileWithReport(&tables, &report, szFileOutput_Html);
-                printf("Report with conflict analysis saved in '%s'\n", szFileOutput_Html);
+                fprintf(stderr, "Error: The grammar cannot be converted to LL(1) without conflicts.\n");
+                if (MakeHtmlFileWithReport(&tables, &report, szFileOutput_Html))
+                    printf("Report with conflict analysis saved in '%s'\n", szFileOutput_Html);
                 FreeConversionReport(&report);
                 FreeLalrTables(&lalr, &tables);
                 FreeArrays(&tables);
                 myopt_FreeParser(optParser);
-                return 0;
+                return 1;
             }
             printf("Conversion to LL(1) completed successfully!\n");
         }
         PrintTables(&tables);
-        MakeHtmlFileWithReport(&tables, &report, szFileOutput_Html);
-        if (optMakeCParser) {
-            MakeCFile(&tables, szFileOutput_C);
-            printf("Files '%s' and '%s' generated (LL(1) mode).\n", szFileOutput_Html, szFileOutput_C);
+        if (!MakeHtmlFileWithReport(&tables, &report, szFileOutput_Html)) {
+            exitCode = 1;
+        } else if (optMakeCParser) {
+            if (report.converted && tables.strEpilogue && strstr(tables.strEpilogue, "ParseLALR1")) {
+                fprintf(stderr,
+                        "Warning: Generated parser defines ParseLL1(), but the epilogue still references ParseLALR1().\n");
+            }
+            if (MakeCFile(&tables, szFileOutput_C)) {
+                printf("Files '%s' and '%s' generated (LL(1) mode).\n", szFileOutput_Html, szFileOutput_C);
+            } else {
+                exitCode = 1;
+            }
         } else {
             printf("File '%s' generated (LL(1) mode). Use --make_c_parser to generate the C parser.\n", szFileOutput_Html);
         }
     } else {
-        /* Target: LALR(1) */
+        if (!isLALR1) {
+            fprintf(stderr, "Error: The grammar has LALR(1) conflicts and cannot be represented as LALR(1).\n");
+            report.converted = (isLL1 && (optConvert || optToLALR1)) ? 1 : 0;
+            report.success = 0;
+            AddConversionStep(&report, "LALR(1) conflict detected",
+                              "Although this grammar is LL(1), merging LR(0) states introduces LALR(1) lookahead conflicts (LL(1) is a subset of LR(1), not LALR(1)).",
+                              &tables);
+            if (MakeLalrHtmlFile(&tables, &lalr, &report, szFileOutput_Html))
+                printf("Report with conflict analysis saved in '%s'\n", szFileOutput_Html);
+            FreeConversionReport(&report);
+            FreeLalrTables(&lalr, &tables);
+            FreeArrays(&tables);
+            myopt_FreeParser(optParser);
+            return 1;
+        }
         if (isLL1 && (optConvert || optToLALR1)) {
             printf("Conversion from LL(1) to LALR(1) (automaton construction and Action/Goto tables)...\n");
             report.converted = 1;
             report.success = 1;
             AddConversionStep(&report, "Initial LL(1) grammar",
-                              "Every LL(1) grammar is already compatible with LALR(1) bottom-up parsing. The LR(0) states are generated and the lookaheads are propagated.",
+                              "Building LR(0) states and propagating LALR(1) lookaheads for this LL(1) grammar.",
                               &tables);
         }
-        MakeLalrHtmlFile(&tables, &lalr, &report, szFileOutput_Html);
-        if (optMakeCParser) {
-            MakeLalrCFile(&tables, &lalr, szFileOutput_C);
-            printf("Files '%s' and '%s' generated (LALR(1) mode).\n", szFileOutput_Html, szFileOutput_C);
+        if (!MakeLalrHtmlFile(&tables, &lalr, &report, szFileOutput_Html)) {
+            exitCode = 1;
+        } else if (optMakeCParser) {
+            if (MakeLalrCFile(&tables, &lalr, szFileOutput_C)) {
+                printf("Files '%s' and '%s' generated (LALR(1) mode).\n", szFileOutput_Html, szFileOutput_C);
+            } else {
+                exitCode = 1;
+            }
         } else {
             printf("File '%s' generated (LALR(1) mode). Use --make_c_parser to generate the C parser.\n", szFileOutput_Html);
         }
@@ -348,5 +371,5 @@ int main(int argc, char **argv)
     FreeArrays(&tables);
     myopt_FreeParser(optParser);
 
-    return 0;
+    return exitCode;
 }

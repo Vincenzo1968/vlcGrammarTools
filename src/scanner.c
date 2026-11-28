@@ -17,13 +17,12 @@
    GNU General Public License for more details.
 
    You should have received a copy of the GNU General Public License
-   along with myoptParserLib.  If not, see <http://www.gnu.org/licenses/>.
+   along with vlcGrammarTools.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <malloc.h>
 #include "scanner.h"
 
 int InitScanner(Token *pToken, ScannerParams *pParams)
@@ -244,7 +243,7 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 
 	if ( p->szInput == NULL )
 	{
-		printf("GetNextToken Error: NULL Input\n");
+		fprintf(stderr, "GetNextToken Error: NULL Input\n");
 		pToken->Type = T_SCAN_ERROR;
 		return;
 	}
@@ -276,7 +275,7 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 	{
 		c = *(p->szInput + p->pos++);
 
-		switch(state)
+		switch (state)
 		{
 		case S0:
 			k = 0;
@@ -285,22 +284,38 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 
 			if ( c == '\0' )
 			{
+				--p->pos;
 				pToken->Type = T_EOF;
 				return;
+			}
+			else if ( c == '\n' )
+			{
+				p->line++;
+				p->column = 0;
+			}
+			else if ( c == ' ' || c == '\t' || c == '\r' )
+			{
+				/* resta in S0 */
 			}
 			else if ( c == ':' )
 			{
 				pToken->Type = T_COLON;
+				strcpy(pToken->lexeme, ":");
+				strcpy(pToken->szValue, ":");
 				return;
 			}
 			else if ( c == '|' )
 			{
 				pToken->Type = T_VERTBAR;
+				strcpy(pToken->lexeme, "|");
+				strcpy(pToken->szValue, "|");
 				return;
 			}
 			else if ( c == ';' )
 			{
 				pToken->Type = T_SEMICOLON;
+				strcpy(pToken->lexeme, ";");
+				strcpy(pToken->szValue, ";");
 				return;
 			}
 			else if ( c == '%' )
@@ -315,11 +330,13 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 					if (!blk)
 					{
 						pToken->Type = T_SCAN_ERROR;
-						printf("Scanner error: Line %d Column %d: Expected '%%}', encountered EOF.\n", errL, errC);
+						fprintf(stderr, "Scanner error: Line %d Column %d: Expected '%%}', encountered EOF.\n", errL, errC);
 						return;
 					}
 					pToken->Type = T_PROLOGUE;
 					pToken->strAction = blk;
+					strcpy(pToken->lexeme, "%{...%}");
+					strcpy(pToken->szValue, "%{...%}");
 					return;
 				}
 				else if ( nextC == '%' )
@@ -334,7 +351,9 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 				else
 				{
 					pToken->Type = T_SCAN_ERROR;
-					printf("Scanner error: Line %d Column %d: Unexpected character '%%'.\n", p->line, p->column);
+					strcpy(pToken->lexeme, "%");
+					strcpy(pToken->szValue, "%");
+					fprintf(stderr, "Scanner error: Line %d Column %d: Unexpected character '%%'.\n", p->line, p->column);
 					return;
 				}
 			}
@@ -354,7 +373,7 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 			{
 				state = S5;
 			}
-			else if ( ((c >= 'a' && c <= 'z')) || ((c >= 'A') && (c <= 'Z')) )
+			else if ( (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') )
 			{
 				if (k < maxLex) pToken->lexeme[k++] = c;
 
@@ -393,15 +412,15 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 				pToken->line = p->line;
 				pToken->column = p->column;
 
-				printf("GetNextToken Error: Line %d Column %d: Invalid identifier '%s'.\n",
-				       pToken->line, pToken->column, pToken->lexeme);
+				fprintf(stderr, "GetNextToken Error: Line %d Column %d: Invalid identifier '%s'.\n",
+				        pToken->line, pToken->column, pToken->lexeme);
 
 				return;
 			}
 			break;
 		case S1:
-			if ( ((c >= 'a' && c <= 'z')) || ((c >= 'A') && (c <= 'Z')) ||
-			     ((c >= '0') && (c <= '9')) || (c == '_') )
+			if ( (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+			     (c >= '0' && c <= '9') || c == '_' )
 			{
 				if (k < maxLex) pToken->lexeme[k++] = c;
 			}
@@ -429,24 +448,40 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 			}
 			break;
 		case S2:
-			if ( c == '\\' )
+			if ( c == '\0' )
+			{
+				--p->pos;
+				pToken->Type = T_SCAN_ERROR;
+				fprintf(stderr, "Scanner error: Line %d Column %d: Unterminated character literal.\n", p->line, p->column);
+				return;
+			}
+			else if ( c == '\n' )
+			{
+				p->line++;
+				p->column = 1;
+				pToken->Type = T_SCAN_ERROR;
+				fprintf(stderr, "Scanner error: Line %d Column %d: Unterminated character literal.\n", p->line, p->column);
+				return;
+			}
+			else if ( c == '\\' )
 			{
 				state = S3;
 			}
 			else
 			{
-				if ( c == '\n' )
-				{
-					p->line++;
-					p->column = 1;
-				}
-
 				pToken->lexeme[0] = c;
 				state = S4;
 			}
 			break;
 		case S3:
-			if ( c == '\\' || c == '\'' )
+			if ( c == '\0' )
+			{
+				--p->pos;
+				pToken->Type = T_SCAN_ERROR;
+				fprintf(stderr, "Scanner Error: Line %d Column %d: Unterminated escape sequence in character literal.\n", p->line, p->column);
+				return;
+			}
+			else if ( c == '\\' || c == '\'' )
 			{
 				pToken->lexeme[0] = c;
 				state = S4;
@@ -463,7 +498,7 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 				}
 
 				pToken->Type = T_SCAN_ERROR;
-				printf("Scanner Error: Line %d Column %d: Invalid character %c\nExpected: newline, tab, or backslash\n", pToken->line, pToken->column, c);
+				fprintf(stderr, "Scanner Error: Line %d Column %d: Invalid escape '\\%c' in character literal.\n", p->line, p->column, c);
 				return;
 			}
 			break;
@@ -475,10 +510,22 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 				strcpy(pToken->szValue, pToken->lexeme);
 				return;
 			}
+			else if ( c == '\0' )
+			{
+				--p->pos;
+				pToken->Type = T_SCAN_ERROR;
+				fprintf(stderr, "Scanner error: Line %d Column %d: Unterminated character literal. Expected closing quote.\n", p->line, p->column);
+				return;
+			}
 			else
 			{
+				if ( c == '\n' )
+				{
+					p->line++;
+					p->column = 1;
+				}
 				pToken->Type = T_SCAN_ERROR;
-				printf("Scanner error: Line %d Column %d: invalid character %c\nExpected: closing quote\n", pToken->line, pToken->column, c);
+				fprintf(stderr, "Scanner error: Line %d Column %d: invalid character '%c'. Expected closing quote.\n", p->line, p->column, c);
 				return;
 			}
 			break;
@@ -500,14 +547,14 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 				p->column = 1;
 
 				pToken->Type = T_SCAN_ERROR;
-				printf("Scanner error: Line %d Column %d: The string must end on the same line.\n", pToken->line, pToken->column);
+				fprintf(stderr, "Scanner error: Line %d Column %d: The string must end on the same line.\n", p->line, p->column);
 				return;
 			}
 			else if ( c == '\0' )
 			{
-				pToken->Type = T_SCAN_ERROR;
-				printf("Scanner error: Line %d Column %d: Unterminated string literal.\n", pToken->line, pToken->column);
 				--p->pos;
+				pToken->Type = T_SCAN_ERROR;
+				fprintf(stderr, "Scanner error: Line %d Column %d: Unterminated string literal.\n", p->line, p->column);
 				return;
 			}
 			else
@@ -521,19 +568,26 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 			else if ( c == 't' ) { if (k < maxLex) pToken->lexeme[k++] = '\t'; state = S5; }
 			else if ( c == 'r' ) { if (k < maxLex) pToken->lexeme[k++] = '\r'; state = S5; }
 			else if ( c == 'n' ) { if (k < maxLex) pToken->lexeme[k++] = '\n'; state = S5; }
+			else if ( c == '\0' )
+			{
+				--p->pos;
+				pToken->Type = T_SCAN_ERROR;
+				fprintf(stderr, "Scanner error: Line %d Column %d: Unterminated string literal.\n", p->line, p->column);
+				return;
+			}
 			else if ( c == '\n' )
 			{
 				p->line++;
 				p->column = 1;
 
 				pToken->Type = T_SCAN_ERROR;
-				printf("Scanner error: Line %d Column %d: The string must end on the same line.\n", pToken->line, pToken->column);
+				fprintf(stderr, "Scanner error: Line %d Column %d: The string must end on the same line.\n", p->line, p->column);
 				return;
 			}
 			else
 			{
 				pToken->Type = T_SCAN_ERROR;
-				printf("Scanner error: Line %d, Column %d: Unrecognized special character '\\%c'.\n", pToken->line, pToken->column, c);
+				fprintf(stderr, "Scanner error: Line %d, Column %d: Unrecognized special character '\\%c'.\n", p->line, p->column, c);
 				return;
 			}
 			break;
@@ -546,7 +600,7 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 			if (!blk)
 			{
 				pToken->Type = T_SCAN_ERROR;
-				printf("Scanner error: Line %d Column %d: Expected '}', encountered EOF.\n", errL, errC);
+				fprintf(stderr, "Scanner error: Line %d Column %d: Expected '}', encountered EOF.\n", errL, errC);
 				return;
 			}
 			pToken->Type = T_ACTION;
@@ -560,94 +614,71 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 			else if ( c == '*' ) state = S10;
 			else
 			{
-				pToken->Type = T_SCAN_ERROR;
-				printf("Scanner error: Line %d, Column %d: invalid character %c.\n", pToken->line, pToken->column, c);
 				--p->pos;
+				pToken->Type = T_SCAN_ERROR;
+				fprintf(stderr, "Scanner error: Line %d, Column %d: Unexpected '/'.\n", p->line, p->column);
 				return;
 			}
 			break;
 		case S9:
-			if ( c == '\r' || c == '\n' )
+			if ( c == '\n' )
 			{
-				while ( c == ' ' || c == '\t' || c == '\r' || c == '\n' )
-				{
-					if ( c == '\n' )
-					{
-						p->line++;
-						p->column = 1;
-					}
-					else
-					{
-						p->column++;
-					}
-					p->pos++;
-					c = *(p->szInput + p->pos);
-				}
-
-				if ( c == '\0' )
-				{
-					pToken->Type = T_EOF;
-					return;
-				}
-
+				p->line++;
+				p->column = 0;
+				state = S0;
+			}
+			else if ( c == '\r' )
+			{
 				state = S0;
 			}
 			else if ( c == '\0' )
 			{
+				--p->pos;
 				pToken->Type = T_EOF;
 				return;
 			}
 			break;
 		case S10:
 			if ( c == '*' )
+			{
 				state = S11;
+			}
 			else if ( c == '\0' )
 			{
-				pToken->Type = T_SCAN_ERROR;
-				printf("Scanner error: Line %d, Column %d: expected '*/' to end the comment.\nReached end of file.\n", pToken->line, pToken->column);
 				--p->pos;
+				pToken->Type = T_SCAN_ERROR;
+				fprintf(stderr, "Scanner error: Line %d, Column %d: expected '*/' to end the comment. Reached end of file.\n", p->line, p->column);
 				return;
+			}
+			else if ( c == '\n' )
+			{
+				p->line++;
+				p->column = 0;
 			}
 			break;
 		case S11:
 			if ( c == '/' )
 			{
-				c = *(p->szInput + p->pos);
-				if ( c == ' ' || c == '\t' || c == '\r' || c == '\n' )
-				{
-					while ( c == ' ' || c == '\t' || c == '\r' || c == '\n' )
-					{
-						if ( c == '\n' )
-						{
-							p->line++;
-							p->column = 1;
-						}
-						else
-						{
-							p->column++;
-						}
-						p->pos++;
-						c = *(p->szInput + p->pos);
-					}
-
-					if ( c == '\0' )
-					{
-						pToken->Type = T_EOF;
-						return;
-					}
-				}
-
 				state = S0;
+			}
+			else if ( c == '*' )
+			{
+				// resta in S11: gestisce correttamente ** / come in /** doc **/
 			}
 			else if ( c == '\0' )
 			{
-				pToken->Type = T_SCAN_ERROR;
-				printf("Scanner error: Line %d, Column %d: expected '*/' to end the comment.\nReached end of file.\n", pToken->line, pToken->column);
 				--p->pos;
+				pToken->Type = T_SCAN_ERROR;
+				fprintf(stderr, "Scanner error: Line %d, Column %d: expected '*/' to end the comment. Reached end of file.\n", p->line, p->column);
 				return;
 			}
 			else
 			{
+				if ( c == '\n' )
+				{
+					p->line++;
+					p->column = 0;
+				}
 				state = S10;
 			}
 			break;

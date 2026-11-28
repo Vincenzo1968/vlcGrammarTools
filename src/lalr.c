@@ -17,16 +17,47 @@
    GNU General Public License for more details.
 
    You should have received a copy of the GNU General Public License
-   along with myoptParserLib.  If not, see <http://www.gnu.org/licenses/>.
+   along with vlcGrammarTools.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 #define _POSIX_C_SOURCE 200809L
 #include "lalr.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 
 void InitConversionReport(ConversionReport *pRep) { memset(pRep, 0, sizeof(ConversionReport)); }
+
+static int BufAppendStr(char **pBuf, size_t *pLen, size_t *pCap, const char *s, size_t sLen)
+{
+	if (!s) return 1;
+	if (sLen > SIZE_MAX - *pLen - 1)
+		return 0;
+	size_t needed = *pLen + sLen + 1;
+	if (needed > *pCap)
+	{
+		size_t newCap = (*pCap > 0) ? *pCap : 256;
+		while (newCap < needed)
+		{
+			if (newCap > SIZE_MAX / 2)
+			{
+				newCap = needed;
+				break;
+			}
+			newCap *= 2;
+		}
+		char *tmp = (char *)realloc(*pBuf, newCap);
+		if (!tmp)
+			return 0;
+		*pBuf = tmp;
+		*pCap = newCap;
+	}
+	memcpy(*pBuf + *pLen, s, sLen);
+	*pLen += sLen;
+	(*pBuf)[*pLen] = '\0';
+	return 1;
+}
 
 static char *SerializeGrammar(const Tables *pTables)
 {
@@ -39,35 +70,39 @@ static char *SerializeGrammar(const Tables *pTables)
 
 	for (int i = 0; i < pTables->countProds; i++)
 	{
-		char line[1024];
-		int pos = snprintf(line, sizeof(line), "%s -> ", pTables->aProds[i].aSymbols[0].strLexeme);
+		const char *lhs = pTables->aProds[i].aSymbols[0].strLexeme;
+		if (!BufAppendStr(&buf, &len, &cap, lhs, strlen(lhs)) ||
+		    !BufAppendStr(&buf, &len, &cap, " -> ", 4))
+		{
+			free(buf);
+			return NULL;
+		}
 		if (pTables->aProds[i].count == 1)
 		{
-			pos += snprintf(line + pos, sizeof(line) - pos, "&epsilon;");
+			if (!BufAppendStr(&buf, &len, &cap, "ε", strlen("ε")))
+			{
+				free(buf);
+				return NULL;
+			}
 		}
 		else
 		{
 			for (int j = 1; j < pTables->aProds[i].count; j++)
 			{
-				pos += snprintf(line + pos, sizeof(line) - pos, "%s ",
-								pTables->aProds[i].aSymbols[j].strLexeme);
+				const char *sym = pTables->aProds[i].aSymbols[j].strLexeme;
+				if (!BufAppendStr(&buf, &len, &cap, sym, strlen(sym)) ||
+				    !BufAppendStr(&buf, &len, &cap, " ", 1))
+				{
+					free(buf);
+					return NULL;
+				}
 			}
 		}
-		pos += snprintf(line + pos, sizeof(line) - pos, "\n");
-
-		if (len + pos + 1 >= cap)
+		if (!BufAppendStr(&buf, &len, &cap, "\n", 1))
 		{
-			cap *= 2;
-			char *tmp = (char *)realloc(buf, cap);
-			if (!tmp)
-			{
-				free(buf);
-				return NULL;
-			}
-			buf = tmp;
+			free(buf);
+			return NULL;
 		}
-		memcpy(buf + len, line, pos + 1);
-		len += pos;
 	}
 	return buf;
 }
@@ -923,10 +958,22 @@ int ConvertLALRtoLL1(Tables *pTables, ConversionReport *pRep)
 					  "Initial grammar before top-down transformations.", pTables);
 	ResetLLAnalysisData(pTables);
 
+	int hadActions = 0;
 	for (int i = 0; i < pTables->countProds; i++)
 	{
+		if (pTables->aProds[i].strAction && *pTables->aProds[i].strAction)
+			hadActions = 1;
 		free(pTables->aProds[i].strAction);
 		pTables->aProds[i].strAction = NULL;
+	}
+	if (hadActions && !pTables->bIgnoreActions)
+	{
+		fprintf(stderr,
+		        "Warning: Semantic actions were discarded during LALR(1) -> LL(1) conversion; "
+		        "the generated LL(1) parser validates syntax only.\n");
+		AddConversionStep(pRep, "Semantic actions discarded",
+		                  "LALR(1) -> LL(1) transformations restructure derivations, so embedded semantic actions were removed.",
+		                  NULL);
 	}
 
 	if (EliminateLeftRecursion(pTables))
@@ -981,112 +1028,133 @@ static void WriteHtmlHeader(FILE *fp, const char *pageTitle)
 {
     fprintf(
         fp,
-        "\n<html lang='en'> \n<head> \n"
+        "<!DOCTYPE html>\n<html lang='en'>\n<head>\n"
         "<meta charset='UTF-8'>\n"
         "<meta name='viewport' content='width=device-width, initial-scale=1.0'>\n"
-        "<title>%s - Vincenzo Lo Cicero</title> \n"
+        "<title>");
+    PrintHtmlEscaped(fp, pageTitle);
+    fprintf(
+        fp,
+        " - Vincenzo Lo Cicero</title>\n"
         "<style>\n"
-        "body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,"
-        "Helvetica, Arial, sans-serif; background-color: #f4f6f9; color: #1e293b; margin:"
+        "body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, "
+        "Helvetica, Arial, sans-serif; background-color: #f4f6f9; color: #1e293b; margin: "
         "0; padding: 24px; line-height: 1.5; }\n"
         ".container { max-width: 1280px; margin: 0 auto; }\n"
-        "h1 { font-size: 1.6rem; color: #0f172a; margin-bottom: 24px; border-bottom: 2px"
+        "h1 { font-size: 1.6rem; color: #0f172a; margin-bottom: 24px; border-bottom: 2px "
         "solid #cbd5e1; padding-bottom: 10px; }\n"
-        ".card { background: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px"
+        ".card { background: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px "
         "rgba(0,0,0,0.1); padding: 20px 24px; margin-bottom: 24px; overflow-x: auto; }\n"
-        ".card h2 { font-size: 1.15rem; color: #334155; margin-top: 0; margin-bottom:"
+        ".card h2 { font-size: 1.15rem; color: #334155; margin-top: 0; margin-bottom: "
         "14px; border-left: 4px solid #2563eb; padding-left: 10px; }\n"
-        ".step-box { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px"
+        ".step-box { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px "
         "solid #0284c7; border-radius: 6px; padding: 14px 18px; margin-bottom: 14px; }\n"
         ".step-box h3 { margin: 0 0 6px 0; font-size: 1rem; color: #0369a1; }\n"
         ".step-box p { margin: 0 0 8px 0; font-size: 0.92rem; color: #475569; }\n"
-        "pre.gram-snap { background: #0f172a; color: #e2e8f0; padding: 12px;"
-        "border-radius: 6px; font-family: 'Consolas', 'Monaco', monospace; font-size:"
+        "pre.gram-snap { background: #0f172a; color: #e2e8f0; padding: 12px; "
+        "border-radius: 6px; font-family: 'Consolas', 'Monaco', monospace; font-size: "
         "0.88rem; overflow-x: auto; margin: 0; }\n"
-        "table.grid-table { border-collapse: collapse; width: 100%%; font-size: 0.88rem;"
+        "table.grid-table { border-collapse: collapse; width: 100%%; font-size: 0.88rem; "
         "}\n"
-        "table.grid-table th, table.grid-table td { border: 1px solid #cbd5e1; padding:"
+        "table.grid-table th, table.grid-table td { border: 1px solid #cbd5e1; padding: "
         "7px 10px; }\n"
-        "table.grid-table th { background-color: #1e293b; color: #ffffff; font-weight:"
+        "table.grid-table th { background-color: #1e293b; color: #ffffff; font-weight: "
         "600; text-align: center; }\n"
         "table.grid-table tr:nth-child(even) { background-color: #f8fafc; }\n"
         ".mono { font-family: 'Consolas', 'Monaco', monospace; }\n"
-        ".cell-shift { background-color: #eff6ff; color: #1d4ed8; font-weight: 600;"
+        ".cell-shift { background-color: #eff6ff; color: #1d4ed8; font-weight: 600; "
         "text-align: center; }\n"
-        ".cell-reduce { background-color: #f0fdf4; color: #15803d; font-weight: 600;"
+        ".cell-reduce { background-color: #f0fdf4; color: #15803d; font-weight: 600; "
         "text-align: center; }\n"
-        ".cell-accept { background-color: #fef9c3; color: #854d0e; font-weight: bold;"
+        ".cell-accept { background-color: #fef9c3; color: #854d0e; font-weight: bold; "
         "text-align: center; }\n"
-        ".cell-goto { background-color: #f1f5f9; color: #0f172a; font-weight: 600;"
+        ".cell-goto { background-color: #f1f5f9; color: #0f172a; font-weight: 600; "
         "text-align: center; }\n"
-        ".cell-conflict { background-color: #fef2f2; color: #b91c1c; font-weight: bold;"
+        ".cell-conflict { background-color: #fef2f2; color: #b91c1c; font-weight: bold; "
         "text-align: center; }\n"
         ".cell-err { color: #cbd5e1; text-align: center; }\n"
-        ".badge-la { background: #e0e7ff; color: #3730a3; padding: 2px 6px;"
+        ".badge-la { background: #e0e7ff; color: #3730a3; padding: 2px 6px; "
         "border-radius: 4px; font-size: 0.82rem; }\n"
         "</style>\n</head>\n<body>\n"
-        "<div class='container'>\n<h1>%s - Vincenzo Lo Cicero</h1>\n",
-        pageTitle, pageTitle);
+        "<div class='container'>\n<h1>");
+    PrintHtmlEscaped(fp, pageTitle);
+    fprintf(fp, " - Vincenzo Lo Cicero</h1>\n");
 }
 
 static void WriteConversionReportSection(FILE *fp, const ConversionReport *pRep)
 {
     if (!pRep || !pRep->converted)
         return;
-    fprintf(fp, "<div class='card'>\n<h2>Conversion Report: %s → %s</h2>\n",
-            pRep->sourceType, pRep->targetType);
+    fprintf(fp, "<div class='card'>\n<h2>Conversion Report: ");
+    PrintHtmlEscaped(fp, pRep->sourceType);
+    fprintf(fp, " → ");
+    PrintHtmlEscaped(fp, pRep->targetType);
+    fprintf(fp, "</h2>\n");
     for (const ConversionStep *s = pRep->steps; s != NULL; s = s->next)
     {
-        fprintf(fp, "<div class='step-box'>\n<h3>%s</h3>\n<p>%s</p>\n",
-                s->title, s->description);
+        fprintf(fp, "<div class='step-box'>\n<h3>");
+        PrintHtmlEscaped(fp, s->title);
+        fprintf(fp, "</h3>\n<p>");
+        PrintHtmlEscaped(fp, s->description);
+        fprintf(fp, "</p>\n");
         if (s->grammarSnapshot)
-            fprintf(fp, "<pre class='gram-snap'>%s</pre> \n", s->grammarSnapshot);
+        {
+            fprintf(fp, "<pre class='gram-snap'>");
+            PrintHtmlEscaped(fp, s->grammarSnapshot);
+            fprintf(fp, "</pre>\n");
+        }
         fprintf(fp, "</div>\n");
     }
     fprintf(fp, "</div>\n");
 }
 
-void MakeHtmlFileWithReport(Tables *pTables, ConversionReport *pRep, const char *szFileName)
+int MakeHtmlFileWithReport(Tables *pTables, ConversionReport *pRep, const char *szFileName)
 {
     if (!pRep || !pRep->converted)
-    {
-        MakeHtmlFile(pTables, szFileName);
-        return;
-    }
-    MakeHtmlFile(pTables, szFileName);
+        return MakeHtmlFile(pTables, szFileName);
+
+    if (!MakeHtmlFile(pTables, szFileName))
+        return 0;
+
     FILE *fp = fopen(szFileName, "rt");
-    if (!fp) return;
+    if (!fp) return 0;
     fseek(fp, 0, SEEK_END);
     long sz = ftell(fp);
-    if (sz < 0) { fclose(fp); return; }
+    if (sz < 0) { fclose(fp); return 0; }
     rewind(fp);
     char *orig = (char *)malloc((size_t)sz + 1);
-    if (!orig) { fclose(fp); return; }
+    if (!orig) { fclose(fp); return 0; }
     size_t nread = fread(orig, 1, (size_t)sz, fp);
     orig[nread] = '\0';
     fclose(fp);
     char *h1End = strstr(orig, "</h1>");
-    if (!h1End) { free(orig); return; }
+    if (!h1End) { free(orig); return 0; }
     h1End += 5;
     fp = fopen(szFileName, "wt");
-    if (!fp) { free(orig); return; }
+    if (!fp) { free(orig); fprintf(stderr, "Error opening file '%s'.\n", szFileName); return 0; }
     fwrite(orig, 1, (size_t)(h1End - orig), fp);
     fprintf(fp, "\n");
     WriteConversionReportSection(fp, pRep);
     fprintf(fp, "%s", h1End);
-    fclose(fp);
+    int err = ferror(fp);
     free(orig);
+    if (fclose(fp) != 0 || err)
+    {
+        fprintf(stderr, "Error writing file '%s'.\n", szFileName);
+        return 0;
+    }
+    return 1;
 }
 
-void MakeLalrHtmlFile(Tables *pTables, LalrTables *pLalr, ConversionReport *pRep,
-                      const char *szFileName)
+int MakeLalrHtmlFile(Tables *pTables, LalrTables *pLalr, ConversionReport *pRep,
+                     const char *szFileName)
 {
     int startId = GetStartSymbolId(pTables);
     FILE *fp = fopen(szFileName, "wt");
     if (!fp)
     {
-        printf("Error opening file %s.\n", szFileName);
-        return;
+        fprintf(stderr, "Error opening file '%s'.\n", szFileName);
+        return 0;
     }
     WriteHtmlHeader(fp, "LALR(1) Grammar Tools");
     WriteConversionReportSection(fp, pRep);
@@ -1219,23 +1287,29 @@ void MakeLalrHtmlFile(Tables *pTables, LalrTables *pLalr, ConversionReport *pRep
     }
     fprintf(fp, "</table>\n</div>\n");
     fprintf(fp, "</div>\n</body>\n</html>\n");
-    fclose(fp);
+    int err = ferror(fp);
+    if (fclose(fp) != 0 || err)
+    {
+        fprintf(stderr, "Error writing file '%s'.\n", szFileName);
+        return 0;
+    }
+    return 1;
 }
 
-void MakeLalrCFile(Tables *pTables, LalrTables *pLalr, const char *szFileName)
+int MakeLalrCFile(Tables *pTables, LalrTables *pLalr, const char *szFileName)
 {
-	if (!pLalr->isLALR1) { printf("Impossibile generare il parser C: conflitti LALR(1).\n"); return; }
+	if (!pLalr->isLALR1) { fprintf(stderr, "Cannot generate C parser: LALR(1) conflicts present.\n"); return 0; }
 	if (!pTables || pTables->countProds <= 0 || pTables->countNonTerminals <= 0) {
-		printf("Impossibile generare il parser C: grammatica vuota.\n");
-		return;
+		fprintf(stderr, "Cannot generate C parser: empty grammar.\n");
+		return 0;
 	}
 	FILE *fp = fopen(szFileName, "wt");
-	if (!fp) { printf("Errore nell'apertura del file %s.\n", szFileName); return; }
+	if (!fp) { fprintf(stderr, "Error opening file '%s'.\n", szFileName); return 0; }
 	int numT = pTables->countTerminals, numNT = pTables->countNonTerminals;
 
-	fprintf(fp, "/* Parser LALR(1) con azioni semantiche - vlcGrammarTools */\n#include <stdio.h>\n#include <stdlib.h>\n\n");
+	fprintf(fp, "/* LALR(1) parser with semantic actions - vlcGrammarTools */\n#include <stdio.h>\n#include <stdlib.h>\n\n");
 	if (pTables->strPrologue && *pTables->strPrologue)
-		fprintf(fp, "/* --- Prologo --- */\n%s\n\n", pTables->strPrologue);
+		fprintf(fp, "/* --- Prologue --- */\n%s\n\n", pTables->strPrologue);
 
 	fprintf(fp, "#ifndef YYSTYPE\n#define YYSTYPE double\n#endif\n#ifndef YYSCAN_T\ntypedef void *yyscan_t;\n#endif\nint yylex(YYSTYPE *yylval_param, yyscan_t yyscanner);\nvoid yyerror(yyscan_t yyscanner, const char *s);\n\n");
 	fprintf(fp, "#define LALR_NUM_STATES %d\n#define LALR_NUM_TERMINALS %d\n#define LALR_NUM_NONTERM %d\n#define LALR_NUM_PRODUCTIONS %d\n#define LALR_TOKEN_DOLLAR %d\n\n",
@@ -1286,7 +1360,7 @@ void MakeLalrCFile(Tables *pTables, LalrTables *pLalr, const char *szFileName)
 	fprintf(fp, "};\n\nint ParseLALR1(yyscan_t yyscanner, YYSTYPE *pResult)\n{\n");
 	fprintf(fp, "\tsize_t capacity = 256;\n\tint *stateStack = (int *)malloc(capacity * sizeof(int));\n\tYYSTYPE *valStack = (YYSTYPE *)malloc(capacity * sizeof(YYSTYPE));\n");
 	fprintf(fp, "\tif (!stateStack || !valStack) {\n\t\tfree(stateStack); free(valStack);\n\t\tyyerror(yyscanner, \"Out of memory (initial allocation)\");\n\t\treturn 0;\n\t}\n");
-	fprintf(fp, "\tint top = 0;\n\tYYSTYPE yylval = (YYSTYPE)0;\n\tstateStack[0] = 0;\n\tvalStack[0] = (YYSTYPE)0;\n\tint lookahead = yylex(&yylval, yyscanner);\n");
+	fprintf(fp, "\tint top = 0;\n\tYYSTYPE yylval = {0};\n\tstateStack[0] = 0;\n\tvalStack[0] = yylval;\n\tint lookahead = yylex(&yylval, yyscanner);\n");
 
 	fprintf(fp, "\twhile (1) {\n");
 	fprintf(fp, "\t\tif (top >= (int)capacity - 1) {\n");
@@ -1302,7 +1376,7 @@ void MakeLalrCFile(Tables *pTables, LalrTables *pLalr, const char *szFileName)
 
 	fprintf(fp, "\t\tint st = stateStack[top];\n\t\tLalrCell cell = (lookahead >= 0 && lookahead < LALR_NUM_TERMINALS) ? actionTable[st][lookahead] : (LalrCell){ACT_ERR, 0};\n");
 	fprintf(fp, "\t\tif (cell.type == ACT_SHIFT) { top++; stateStack[top] = cell.val; valStack[top] = yylval; lookahead = yylex(&yylval, yyscanner); }\n");
-	fprintf(fp, "\t\telse if (cell.type == ACT_REDUCE) {\n\t\t\tLalrProd p = aProductions[cell.val];\n\t\t\tYYSTYPE yyval = (p.rhsLen > 0) ? valStack[top - p.rhsLen + 1] : (YYSTYPE)0;\n\t\t\tswitch (cell.val) {\n");
+	fprintf(fp, "\t\telse if (cell.type == ACT_REDUCE) {\n\t\t\tLalrProd p = aProductions[cell.val];\n\t\t\tYYSTYPE yyval = {0};\n\t\t\tif (p.rhsLen > 0) yyval = valStack[top - p.rhsLen + 1];\n\t\t\tswitch (cell.val) {\n");
 
 	for (int i = 0; i < pTables->countProds; i++)
 	{
@@ -1320,6 +1394,12 @@ void MakeLalrCFile(Tables *pTables, LalrTables *pLalr, const char *szFileName)
 	fprintf(fp, "\t\telse if (cell.type == ACT_ACCEPT) { if (pResult && top >= 1) *pResult = valStack[top]; free(stateStack); free(valStack); return 1; }\n");
 	fprintf(fp, "\t\telse { yyerror(yyscanner, \"Syntax error\"); free(stateStack); free(valStack); return 0; }\n\t}\n}\n");
 
-	if (pTables->strEpilogue && *pTables->strEpilogue) fprintf(fp, "\n/* --- Epilogo --- */\n%s\n", pTables->strEpilogue);
-	fclose(fp);
+	if (pTables->strEpilogue && *pTables->strEpilogue) fprintf(fp, "\n/* --- Epilogue --- */\n%s\n", pTables->strEpilogue);
+	int err = ferror(fp);
+	if (fclose(fp) != 0 || err)
+	{
+		fprintf(stderr, "Error writing file '%s'.\n", szFileName);
+		return 0;
+	}
+	return 1;
 }

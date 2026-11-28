@@ -40,3 +40,8 @@ cscope.*
 # Directory temporanea dei test con input lunghi
 test_long_tmp/
 
+test-driver
+test-suite.log
+tests/*.log
+tests/*.trs
+*.tar.gz

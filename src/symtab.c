@@ -3,7 +3,7 @@
 
    Author: Vincenzo Lo Cicero.
    e-mail: vincenzolocicero68@gmail.com
-         
+
    This file is part of vlcGrammarTools.
 
    vlcGrammarTools is free software: you can redistribute it and/or modify
@@ -17,28 +17,23 @@
    GNU General Public License for more details.
 
    You should have received a copy of the GNU General Public License
-   along with myoptParserLib.  If not, see <http://www.gnu.org/licenses/>.
+   along with vlcGrammarTools.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
-#include <malloc.h>
 
 #include "symtab.h"
 
-// -------------------------- HashTable -----------------------------------------
-
 HashTable* htNewNode(char *Key)
 {
-	HashTable *n;
-
-	n = (HashTable*)malloc(sizeof(HashTable));
-
-	if( n == NULL )
+	HashTable *n = (HashTable*)malloc(sizeof(HashTable));
+	if (n == NULL)
 		return NULL;
 
-	n->Key = (char*)malloc(strlen(Key)+1);
-	if ( n->Key == NULL )
+	n->Key = (char*)malloc(strlen(Key) + 1);
+	if (n->Key == NULL)
 	{
 		free(n);
 		return NULL;
@@ -49,26 +44,23 @@ HashTable* htNewNode(char *Key)
 	return n;
 }
 
+static int htHash(const char *s)
+{
+	unsigned int h = 0;
+	for (; *s != '\0'; s++)
+		h = (h * 31415u + (unsigned char)*s) % HT_SIZE;
+	return (int)h;
+}
+
 int htFind(HashTable **pHashTable, char *Key)
 {
-	int index = 0;
-	HashTable *t;
-	int a = 31415;
-	//int b = 27183;
-	char *s = Key;
+	int index = htHash(Key);
+	HashTable *t = pHashTable[index];
 
-	for(; *s != '\0'; s++)
-		index = (a*index + *s) % HT_SIZE;
-	if ( index < 0 )
-		index *= -1;
-
-	t = pHashTable[index];
-	while ( t != NULL )
+	while (t != NULL)
 	{
-		if ( strcmp(t->Key, Key) == 0 )
-		{
+		if (strcmp(t->Key, Key) == 0)
 			return index;
-		}
 		t = t->next;
 	}
 
@@ -77,32 +69,23 @@ int htFind(HashTable **pHashTable, char *Key)
 
 void htInsert(HashTable **pHashTable, char *Key)
 {
-	int index = 0;
-	HashTable *t = NULL;
-	int a = 31415;
-	//int b = 27183;
-	char *s = Key;
+	int index = htHash(Key);
+	HashTable *t = pHashTable[index];
 
-	for(; *s != '\0'; s++)
-		index = (a*index + *s) % HT_SIZE;
-	if ( index < 0 )
-		index *= -1;
-
-	t = pHashTable[index];
-	if ( t == NULL )
+	if (t == NULL)
 	{
 		pHashTable[index] = htNewNode(Key);
 		return;
 	}
 
-	while ( t != NULL )
+	while (t != NULL)
 	{
-		if ( strcmp(t->Key, Key) == 0 )
+		if (strcmp(t->Key, Key) == 0)
 		{
-			printf("\nError: The key %s is already present in the hashtable\n", Key);
+			fprintf(stderr, "Error: The key '%s' is already present in the hashtable.\n", Key);
 			return;
 		}
-		if ( t->next == NULL )
+		if (t->next == NULL)
 		{
 			t->next = htNewNode(Key);
 			return;
@@ -115,14 +98,11 @@ void htFree(HashTable* first)
 {
 	HashTable *n1 = first, *n2;
 
-	while ( n1 != NULL )
+	while (n1 != NULL)
 	{
 		n2 = n1->next;
-		if ( n1->Key )
-			free(n1->Key);
-
+		free(n1->Key);
 		free(n1);
 		n1 = n2;
 	}
 }
-

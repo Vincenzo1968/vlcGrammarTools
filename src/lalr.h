@@ -17,7 +17,7 @@
    GNU General Public License for more details.
 
    You should have received a copy of the GNU General Public License
-   along with myoptParserLib.  If not, see <http://www.gnu.org/licenses/>.
+   along with vlcGrammarTools.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 #ifndef LALR_H
@@ -100,8 +100,8 @@ void FreeConversionReport(ConversionReport *pRep);
 int ConvertLALRtoLL1(Tables *pTables, ConversionReport *pRep);
 
 /* Output Generators for LALR(1) and Reports */
-void MakeLalrHtmlFile(Tables *pTables, LalrTables *pLalr, ConversionReport *pRep, const char *szFileName);
-void MakeLalrCFile(Tables *pTables, LalrTables *pLalr, const char *szFileName);
-void MakeHtmlFileWithReport(Tables *pTables, ConversionReport *pRep, const char *szFileName);
+int MakeLalrHtmlFile(Tables *pTables, LalrTables *pLalr, ConversionReport *pRep, const char *szFileName);
+int MakeLalrCFile(Tables *pTables, LalrTables *pLalr, const char *szFileName);
+int MakeHtmlFileWithReport(Tables *pTables, ConversionReport *pRep, const char *szFileName);
 
 #endif /* LALR_H */

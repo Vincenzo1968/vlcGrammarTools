@@ -17,12 +17,33 @@ set -e
 #
 # Exit code: 0 se tutti i test passano, 1 altrimenti.
 
-# --- 1. Risoluzione percorso grammatica ---
-GRAMMAR_ARG=${1:-grammar_src/calc_actions.grm}
-if [[ "$GRAMMAR_ARG" != /* ]]; then
-    GRAMMAR="$PWD/$GRAMMAR_ARG"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+GRAMMAR_DIR="${GRAMMAR_DIR:-$ROOT_DIR/grammar_src}"
+
+if [ -n "${VLC_BIN:-}" ] && [ -x "$VLC_BIN" ]; then
+    :
+elif [ -x "$PWD/src/vlcGrammarTools" ]; then
+    VLC_BIN="$PWD/src/vlcGrammarTools"
+elif [ -x "$ROOT_DIR/src/vlcGrammarTools" ]; then
+    VLC_BIN="$ROOT_DIR/src/vlcGrammarTools"
+elif command -v vlcGrammarTools >/dev/null 2>&1; then
+    VLC_BIN="$(command -v vlcGrammarTools)"
 else
-    GRAMMAR="$GRAMMAR_ARG"
+    echo "Errore: vlcGrammarTools non trovato."
+    exit 1
+fi
+
+# --- 1. Risoluzione percorso grammatica ---
+if [ $# -ge 1 ]; then
+    GRAMMAR_ARG="$1"
+    if [[ "$GRAMMAR_ARG" != /* ]]; then
+        GRAMMAR="$PWD/$GRAMMAR_ARG"
+    else
+        GRAMMAR="$GRAMMAR_ARG"
+    fi
+else
+    GRAMMAR="$GRAMMAR_DIR/calc_actions.grm"
 fi
 
 if [ ! -f "$GRAMMAR" ]; then
@@ -32,14 +53,13 @@ fi
 echo "Grammatica: $GRAMMAR"
 
 # --- 2. Preparazione workdir ---
-WORKDIR="$PWD/test_long_tmp"
-rm -rf "$WORKDIR"
-mkdir -p "$WORKDIR"
+WORKDIR="$(mktemp -d /tmp/vlc_long_inputs.XXXXXX)"
+trap 'rm -rf "$WORKDIR"' EXIT
 cd "$WORKDIR"
 
 # --- 3. Generazione parser C ---
 echo "=== Generazione parser C ==="
-vlcGrammarTools "$GRAMMAR" --make_c_parser
+"$VLC_BIN" "$GRAMMAR" --make_c_parser
 
 BASENAME=$(basename "$GRAMMAR" .grm)
 GENERATED_C="$WORKDIR/output/${BASENAME}.c"

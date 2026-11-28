@@ -3,7 +3,7 @@
 
    Author: Vincenzo Lo Cicero.
    e-mail: vincenzolocicero68@gmail.com
-         
+
    This file is part of vlcGrammarTools.
 
    vlcGrammarTools is free software: you can redistribute it and/or modify
@@ -17,7 +17,7 @@
    GNU General Public License for more details.
 
    You should have received a copy of the GNU General Public License
-   along with myoptParserLib.  If not, see <http://www.gnu.org/licenses/>.
+   along with vlcGrammarTools.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 #ifndef MYPARSER_H
@@ -36,14 +36,15 @@ typedef struct tagParserParams
 
 	Tables *pTables;
 
-	int stack[512];
+	int *stack;
+	int stackCap;
 	int top;
 
-	HashTable** pHT;
-	char strTemp[512];
+	HashTable **pHT;
 } ParserParams;
 
 int InitParser(ParserParams *pp);
+void FreeParser(ParserParams *pp);
 
 int Parse(char *szFileName, Tables *pTables);
 
@@ -58,4 +59,4 @@ int prod(ParserParams *pp);
 int rhs(ParserParams *pp);
 int symbols_list(ParserParams *pp);
 
-#endif // MYPARSER_H
+#endif /* MYPARSER_H */

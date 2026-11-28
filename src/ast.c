@@ -17,17 +17,15 @@
    GNU General Public License for more details.
 
    You should have received a copy of the GNU General Public License
-   along with myoptParserLib.  If not, see <http://www.gnu.org/licenses/>.
+   along with vlcGrammarTools.  If not, see <http://www.gnu.org/licenses/>.
 */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdarg.h>
+#include <stdint.h>
 #include <string.h>
 #include "ast.h"
-
-
-int (*pfnCompare)(Item, Item) = NULL;
 
 void InitTables(Tables *pTables)
 {
@@ -50,8 +48,6 @@ void InitTables(Tables *pTables)
 	pTables->countProds = 0;
 
 	pTables->problemList = NULL;
-
-	pTables->constraintsList = NULL;
 }
 
 void PrintHtmlEscaped(FILE *fp, const char *s)
@@ -95,58 +91,6 @@ void PrintCSanitizedComment(FILE *fp, const char *s)
 		}
 	}
 }
-
-// *********************************** Begin ConstraintsList ****************************************
-
-void FreeConstraintsList(ConstraintsList *pList)
-{
-	ConstraintsList *pCurr = pList;
-	while (pCurr != NULL)
-	{
-		ConstraintsList *pNext = pCurr->next;
-		free(pCurr);
-		pCurr = pNext;
-	}
-}
-
-ConstraintsList* NewNodeConstraintsList(ConstraintsList *Elem)
-{
-	ConstraintsList *n;
-
-	n = (ConstraintsList*)calloc(1, sizeof(ConstraintsList));
-
-	if( n == NULL )
-		return NULL;
-
-	n->idNT1 = Elem->idNT1;
-	n->idNT2 = Elem->idNT2;
-	n->next = NULL;
-
-	return n;
-}
-
-ConstraintsList* AppendConstraintsList(ConstraintsList *Elem, ConstraintsList *first)
-{
-	ConstraintsList *n = first, *nuovo;
-
-	// empty chain
-	if ( first == NULL )
-		return NewNodeConstraintsList(Elem);
-
-	n = first;
-	while( n->next != NULL )
-	{
-		n = n->next;
-	}
-
-	nuovo = NewNodeConstraintsList(Elem);
-	
-	n->next = nuovo;
-
-	return first;
-}
-
-// *********************************** End ConstraintsList ****************************************
 
 // *********************************** Begin ProblemList ****************************************
 
@@ -364,8 +308,6 @@ void FreeArrays(Tables *pTables)
 	}
 
 	FreeProblemList(pTables->problemList);
-
-	FreeConstraintsList(pTables->constraintsList);
 }
 
 void MakeArrays(Tables *pTables)
@@ -393,49 +335,62 @@ void MakeArrays(Tables *pTables)
 	
 	pTables->tableLL = NULL;
 	pTables->problemList = NULL;
-	pTables->constraintsList = NULL;		
+}
+
+static int ResizeArray(void **ppBuf, int count, int *pTempCount, size_t elemSize, const char *name)
+{
+	if ( count == 0 )
+	{
+		free(*ppBuf);
+		*ppBuf = NULL;
+		*pTempCount = 0;
+		return 1;
+	}
+
+	if ( count != *pTempCount )
+	{
+		if ( (size_t)count > SIZE_MAX / elemSize )
+		{
+			fprintf(stderr, "Size overflow while reallocating %s array!\n", name);
+			return 0;
+		}
+		void *pOld = *ppBuf;
+		void *pNew = realloc(pOld, elemSize * (size_t)count);
+		if ( !pNew )
+		{
+			free(pOld);
+			*ppBuf = NULL;
+			*pTempCount = 0;
+			fprintf(stderr, "Insufficient memory to reallocate %s array!\n", name);
+			return 0;
+		}
+		*ppBuf = pNew;
+		*pTempCount = count;
+	}
+	return 1;
 }
 
 void ReallocArrays(Tables *pTables)
 {
-	Symbol *pOldTerminals;
-	Symbol *pOldNonTerminals;
-	ArrayProduction *pOldProds;
-
-	if ( pTables->countTerminals != pTables->countTempTerminals )
+	if ( !ResizeArray((void **)&pTables->aTerminals, pTables->countTerminals,
+	                  &pTables->countTempTerminals, sizeof(Symbol), "terminals") )
 	{
-		pOldTerminals = pTables->aTerminals;
-		pTables->aTerminals = (Symbol*)realloc(pTables->aTerminals, (sizeof(Symbol))*pTables->countTerminals);
-		if ( !pTables->aTerminals )
-		{
-			free(pOldTerminals);
-			printf("Insufficient memory to reallocate terminals arrays!\n");
-			return;
-		}
+		pTables->countTerminals = 0;
+		return;
 	}
 
-	if ( pTables->countNonTerminals != pTables->countTempNonTerminals )
+	if ( !ResizeArray((void **)&pTables->aNonTerminals, pTables->countNonTerminals,
+	                  &pTables->countTempNonTerminals, sizeof(Symbol), "non-terminal") )
 	{
-		pOldNonTerminals = pTables->aNonTerminals;
-		pTables->aNonTerminals = (Symbol*)realloc(pTables->aNonTerminals, (sizeof(Symbol))*pTables->countNonTerminals);
-		if ( !pTables->aNonTerminals )
-		{
-			free(pOldNonTerminals);
-			printf("Insufficient memory to reallocate non-terminal arrays!\n");
-			return;
-		}
+		pTables->countNonTerminals = 0;
+		return;
 	}
 
-	if ( pTables->countProds != pTables->countTempProds )
+	if ( !ResizeArray((void **)&pTables->aProds, pTables->countProds,
+	                  &pTables->countTempProds, sizeof(ArrayProduction), "productions") )
 	{
-		pOldProds = pTables->aProds;
-		pTables->aProds = (ArrayProduction*)realloc(pTables->aProds, (sizeof(ArrayProduction))*pTables->countProds);
-		if ( !pTables->aProds )
-		{
-			free(pOldProds);
-			printf("Insufficient memory to reallocate productions array!\n");
-			return;
-		}
+		pTables->countProds = 0;
+		return;
 	}
 }
 
@@ -627,6 +582,7 @@ void PrintTables(Tables *pTables)
 	printf("\n");
 }
 
+/*
 void Raggruppa(Tables *pTables)
 {
 	int x, y, z;
@@ -901,6 +857,7 @@ int IsNullable(Tables *pTables, char *strSym)
 
 	return 0;
 }
+*/
 
 void MakeNullableSet(Tables *pTables)
 {
@@ -952,6 +909,113 @@ void MakeNullableSet(Tables *pTables)
 	}
 }
 
+void Ordina(Tables *pTables)
+{
+	int x, y, z;
+	int *pQueue;
+	int *pVisited;
+	int *pOldToNew;
+	Symbol *pSortedNT;
+	ArrayProduction *pSortedProds;
+
+	if (!pTables || pTables->countProds <= 0 || pTables->countNonTerminals <= 0)
+		return;
+
+	int nNT = pTables->countNonTerminals;
+	pQueue = (int *)malloc((size_t)nNT * sizeof(int));
+	pVisited = (int *)calloc((size_t)nNT, sizeof(int));
+	pOldToNew = (int *)malloc((size_t)nNT * sizeof(int));
+	pSortedNT = (Symbol *)malloc((size_t)nNT * sizeof(Symbol));
+	if (!pQueue || !pVisited || !pOldToNew || !pSortedNT)
+	{
+		free(pQueue); free(pVisited); free(pOldToNew); free(pSortedNT);
+		fprintf(stderr, "Sort function: Insufficient memory!\n");
+		return;
+	}
+
+	int qHead = 0, qTail = 0;
+	int startId = pTables->aProds[0].aSymbols[0].id;
+	pQueue[qTail++] = startId;
+	pVisited[startId] = 1;
+
+	while (qHead < qTail)
+	{
+		int curId = pQueue[qHead++];
+		for (x = 0; x < pTables->countProds; x++)
+		{
+			if (pTables->aProds[x].aSymbols[0].id == curId)
+			{
+				for (y = 1; y < pTables->aProds[x].count; y++)
+				{
+					if (pTables->aProds[x].aSymbols[y].Type == T_NONTERMINAL)
+					{
+						int ntId = pTables->aProds[x].aSymbols[y].id;
+						if (ntId >= 0 && ntId < nNT && !pVisited[ntId])
+						{
+							pVisited[ntId] = 1;
+							pQueue[qTail++] = ntId;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	for (x = 0; x < nNT; x++)
+	{
+		if (!pVisited[x])
+		{
+			pVisited[x] = 1;
+			pQueue[qTail++] = x;
+		}
+	}
+
+	for (x = 0; x < nNT; x++)
+	{
+		int oldId = pQueue[x];
+		pOldToNew[oldId] = x;
+		pSortedNT[x] = pTables->aNonTerminals[oldId];
+		pSortedNT[x].id = x;
+	}
+	memcpy(pTables->aNonTerminals, pSortedNT, (size_t)nNT * sizeof(Symbol));
+
+	for (y = 0; y < pTables->countProds; y++)
+	{
+		for (z = 0; z < pTables->aProds[y].count; z++)
+		{
+			if (pTables->aProds[y].aSymbols[z].Type == T_NONTERMINAL)
+			{
+				pTables->aProds[y].aSymbols[z].id =
+					pOldToNew[pTables->aProds[y].aSymbols[z].id];
+			}
+		}
+	}
+
+	pSortedProds = (ArrayProduction *)malloc((size_t)pTables->countProds * sizeof(ArrayProduction));
+	if (pSortedProds)
+	{
+		int pos = 0;
+		for (x = 0; x < nNT; x++)
+		{
+			for (y = 0; y < pTables->countProds; y++)
+			{
+				if (pTables->aProds[y].aSymbols[0].id == x)
+					pSortedProds[pos++] = pTables->aProds[y];
+			}
+		}
+		memcpy(pTables->aProds, pSortedProds, (size_t)pTables->countProds * sizeof(ArrayProduction));
+		free(pSortedProds);
+	}
+
+	pTables->startSymbolId = 0;
+
+	free(pSortedNT);
+	free(pOldToNew);
+	free(pVisited);
+	free(pQueue);
+}
+
+/*
 int MutuallyRecursive(Tables *pTables)
 {
 	// A : B A a
@@ -994,6 +1058,7 @@ int MutuallyRecursive(Tables *pTables)
 
 	return count;
 }
+*/
 
 void MakeFirstSets(Tables *pTables)
 {
@@ -1281,7 +1346,7 @@ void MakeTableLL(Tables *pTables)
 	}
 }
 
-void MakeHtmlFile(Tables *pTables, const char *szFileName)
+int MakeHtmlFile(Tables *pTables, const char *szFileName)
 {
 	int x, y, z;
 	int bDollar, bEmpty;
@@ -1294,7 +1359,7 @@ void MakeHtmlFile(Tables *pTables, const char *szFileName)
 	if ( fp == NULL )
 	{
 		printf("Error opening file %s.\n", szFileName);
-		return;
+		return 0;
 	}
 
 	fprintf(fp,
@@ -1559,8 +1624,16 @@ void MakeHtmlFile(Tables *pTables, const char *szFileName)
 	}
 
 	fprintf(fp, "</tbody>\n</table>\n</div>\n");
-	fprintf(fp, "\n\n\n");
-	fclose(fp);
+	
+	fprintf(fp, "</div>\n</body>\n</html>\n");
+	int err = ferror(fp);
+	if ( fclose(fp) != 0 || err )
+	{
+		fprintf(stderr, "Error writing file '%s'.\n", szFileName);
+		return 0;
+	}
+	
+	return 1;		
 }
 
 #define NT_OFFSET 1000
@@ -1626,7 +1699,7 @@ char* TranslateSemanticAction(const char *rawCode, int rhsLen, const char *lhsEx
 				else
 				{
 					fprintf(stderr, "Warning: semantic placeholder $%ld out of range (1..%d).\n", idx, rhsLen);
-					int n = snprintf(tmp, sizeof(tmp), "((YYSTYPE)0 /* invalid $%ld */)", idx);
+					int n = snprintf(tmp, sizeof(tmp), "((YYSTYPE){0} /* invalid $%ld */)", idx);
 					if (n < 0 || !AppendStrBuf(&out, &len, &cap, tmp, (size_t)n)) { free(out); return NULL; }
 				}
 				p = endp;
@@ -1638,14 +1711,14 @@ char* TranslateSemanticAction(const char *rawCode, int rhsLen, const char *lhsEx
 	return out;
 }
 
-void MakeCFile(Tables *pTables, const char *szFileName)
+int MakeCFile(Tables *pTables, const char *szFileName)
 {
 	int x, y, numTerms;
 
 	if (!pTables || pTables->countProds <= 0 || pTables->countNonTerminals <= 0)
 	{
-		printf("Impossibile generare il parser C: grammatica vuota.\n");
-		return;
+		fprintf(stderr, "Cannot generate C parser: empty grammar.\n");
+		return 0;
 	}
 
 	numTerms = pTables->countTerminals + 1;
@@ -1653,11 +1726,11 @@ void MakeCFile(Tables *pTables, const char *szFileName)
 	              ? pTables->startSymbolId : 0;
 
 	FILE *fp = fopen(szFileName, "wt");
-	if (!fp) { printf("Errore nell'apertura del file %s.\n", szFileName); return; }
+	if (!fp) { fprintf(stderr, "Error opening file '%s'.\n", szFileName); return 0; }
 
-	fprintf(fp, "/* Parser LL(1) con azioni semantiche - vlcGrammarTools */\n#include <stdio.h>\n#include <stdlib.h>\n\n");
+	fprintf(fp, "/* LL(1) parser with semantic actions - vlcGrammarTools */\n#include <stdio.h>\n#include <stdlib.h>\n\n");
 	if (pTables->strPrologue && *pTables->strPrologue)
-		fprintf(fp, "/* --- Prologo --- */\n%s\n\n", pTables->strPrologue);
+		fprintf(fp, "/* --- Prologue --- */\n%s\n\n", pTables->strPrologue);
 
 	fprintf(fp, "#ifndef YYSTYPE\n#define YYSTYPE double\n#endif\n#ifndef YYSCAN_T\ntypedef void *yyscan_t;\n#endif\nint yylex(YYSTYPE *yylval_param, yyscan_t yyscanner);\nvoid yyerror(yyscan_t yyscanner, const char *s);\n\n");
 	fprintf(fp, "#define LL_NUM_NONTERM %d\n#define LL_NUM_TERMINALS %d\n#define LL_NUM_PRODUCTIONS %d\n#define LL_TOKEN_DOLLAR %d\n#define LL_SYM_NT_BASE 10000\n#define LL_SYM_ACTION_BASE 20000\n\n",
@@ -1709,7 +1782,7 @@ void MakeCFile(Tables *pTables, const char *szFileName)
 		}
 		fprintf(fp, " }%s\n", (x < pTables->countNonTerminals - 1) ? "," : "");
 	}
-	fprintf(fp, "};\n\nstatic void ExecuteLLAction(int prodId, YYSTYPE *valStack, int *vtop)\n{\n\tint rhsLen = aProdRhsLen[prodId];\n\tYYSTYPE yyval = (rhsLen > 0) ? valStack[*vtop - rhsLen + 1] : (YYSTYPE)0;\n\tswitch (prodId) {\n");
+	fprintf(fp, "};\n\nstatic void ExecuteLLAction(int prodId, YYSTYPE *valStack, int *vtop)\n{\n\tint rhsLen = aProdRhsLen[prodId];\n\tYYSTYPE yyval = {0};\n\tif (rhsLen > 0) yyval = valStack[*vtop - rhsLen + 1];\n\tswitch (prodId) {\n");
 	for (x = 0; x < pTables->countProds; x++) {
 		if (pTables->aProds[x].strAction && *pTables->aProds[x].strAction) {
 			int rhsLen = pTables->aProds[x].count - 1;
@@ -1733,7 +1806,7 @@ void MakeCFile(Tables *pTables, const char *szFileName)
 		"\t\treturn 0;\n"
 		"\t}\n"
 		"\tint stop = -1, vtop = -1;\n"
-		"\tYYSTYPE yylval = (YYSTYPE)0;\n"
+		"\tYYSTYPE yylval = {0};\n"
 		"\tsymStack[++stop] = LL_TOKEN_DOLLAR;\n"
 		"\tsymStack[++stop] = LL_SYM_NT_BASE + %d;\n"
 		"\tint lookahead = yylex(&yylval, yyscanner);\n"
@@ -1814,7 +1887,12 @@ void MakeCFile(Tables *pTables, const char *szFileName)
 	);
 
 	if (pTables->strEpilogue && *pTables->strEpilogue)
-		fprintf(fp, "\n/* --- Epilogo --- */\n%s\n", pTables->strEpilogue);
-	fclose(fp);
+		fprintf(fp, "\n/* --- Epilogue --- */\n%s\n", pTables->strEpilogue);
+	int err = ferror(fp);
+	if (fclose(fp) != 0 || err)
+	{
+		fprintf(stderr, "Error writing file '%s'.\n", szFileName);
+		return 0;
+	}
+	return 1;
 }
-
