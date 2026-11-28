@@ -27,7 +27,7 @@
 #define PACKAGE_NAME "vlcGrammarTools"
 #endif
 #ifndef PACKAGE_VERSION
-#define PACKAGE_VERSION "2.0"
+#define PACKAGE_VERSION "1.0.0"
 #endif
 
 #include <stdio.h>
@@ -65,16 +65,18 @@ static int FileExists(const char *path)
     return (stat(path, &st) == 0);
 }
 
-static void MakeOutputNames(const char *szFileInput, const char *customBase,
-                            char *szOutHtml, char *szOutC)
+static int MakeOutputNames(const char *szFileInput, const char *customBase,
+                           char *szOutHtml, size_t htmlCap,
+                           char *szOutC, size_t cCap)
 {
-    const char *outDir = "output";
-    EnsureDirExists(outDir);
+char prefix[1025];
+    int useDefaultDir = 1;
+    int pn;
 
-    char baseName[512];
     if (customBase && *customBase != '\0') {
-        strncpy(baseName, customBase, sizeof(baseName) - 1);
-        baseName[sizeof(baseName) - 1] = '\0';
+        if (strchr(customBase, '/') != NULL || strchr(customBase, '\\') != NULL)
+            useDefaultDir = 0;
+        pn = snprintf(prefix, sizeof(prefix), "%s", customBase);
     } else {
         const char *slash1 = strrchr(szFileInput, '/');
         const char *slash2 = strrchr(szFileInput, '\\');
@@ -83,21 +85,33 @@ static void MakeOutputNames(const char *szFileInput, const char *customBase,
         else if (slash1) fname = slash1 + 1;
         else if (slash2) fname = slash2 + 1;
 
-        strncpy(baseName, fname, sizeof(baseName) - 1);
-        baseName[sizeof(baseName) - 1] = '\0';
-        char *dot = strrchr(baseName, '.');
-        if (dot) *dot = '\0';
+        pn = snprintf(prefix, sizeof(prefix), "%s", fname);
+        if (pn >= 0 && (size_t)pn < sizeof(prefix)) {
+            char *dot = strrchr(prefix, '.');
+            if (dot) *dot = '\0';
+        }
     }
+    if (pn < 0 || (size_t)pn >= sizeof(prefix))
+        return 0;
 
-    snprintf(szOutHtml, 1024, "%s/%s.html", outDir, baseName);
-    snprintf(szOutC, 1024, "%s/%s.c", outDir, baseName);
+    if (useDefaultDir)
+        EnsureDirExists("output");
+
+    const char *dirPrefix = useDefaultDir ? "output/" : "";
+    int n1 = snprintf(szOutHtml, htmlCap, "%s%s.html", dirPrefix, prefix);
+    int n2 = snprintf(szOutC, cCap, "%s%s.c", dirPrefix, prefix);
+    if (n1 < 0 || (size_t)n1 >= htmlCap || n2 < 0 || (size_t)n2 >= cCap)
+        return 0;
 
     int ver = 2;
     while (FileExists(szOutHtml) || FileExists(szOutC)) {
-        snprintf(szOutHtml, 1024, "%s/%s(%d).html", outDir, baseName, ver);
-        snprintf(szOutC, 1024, "%s/%s(%d).c", outDir, baseName, ver);
+        n1 = snprintf(szOutHtml, htmlCap, "%s%s(%d).html", dirPrefix, prefix, ver);
+        n2 = snprintf(szOutC, cCap, "%s%s(%d).c", dirPrefix, prefix, ver);
+        if (n1 < 0 || (size_t)n1 >= htmlCap || n2 < 0 || (size_t)n2 >= cCap)
+            return 0;
         ver++;
     }
+    return 1;
 }
 
 static void PrintHelpInfo(myopt_Parser_t optParser)
@@ -146,8 +160,8 @@ int main(int argc, char **argv)
 
     const char *szFileInput = NULL;
     const char *szCustomOut = NULL;
-    char szFileOutput_Html[1024];
-    char szFileOutput_C[1024];
+    char szFileOutput_Html[2048];
+    char szFileOutput_C[2048];
 
     optParser = myopt_InitParser();
     if (!optParser) {
@@ -238,7 +252,6 @@ int main(int argc, char **argv)
     int32_t idMakeC = myopt_LookupLong(optParser, "make_c_parser");
     bool optMakeCParser = (idMakeC >= 0 && optParser->arrayOptArgs[idMakeC].countOccurrences > 0);
 
-    MakeOutputNames(szFileInput, szCustomOut, szFileOutput_Html, szFileOutput_C);
 
     /* --- 1. GRAMMAR PARSING --- */
     Tables tables;
@@ -280,6 +293,17 @@ int main(int argc, char **argv)
     const char *detectedType = isLL1 ? "LL(1)" : "LALR(1)";
     printf("Grammar detected in file '%s': %s\n", szFileInput, detectedType);
 
+	if (!MakeOutputNames(szFileInput, szCustomOut,
+                         szFileOutput_Html, sizeof(szFileOutput_Html),
+                         szFileOutput_C, sizeof(szFileOutput_C)))
+	{
+        fprintf(stderr, "Error: output file path too long.\n");
+        FreeLalrTables(&lalr, &tables);
+        FreeArrays(&tables);
+        myopt_FreeParser(optParser);
+        return 1;
+    }
+    
     /* --- 3. TARGET DECISION & CONVERSION --- */
     bool targetIsLALR1 = !isLL1;
     if (optConvert) {

@@ -25,7 +25,7 @@ PASS=0
 FAIL=0
 
 run_vg() {
-    if command -v valgrind >/dev/null 2>&1; then
+    if [ "${VLC_NO_VALGRIND:-0}" != "1" ] && command -v valgrind >/dev/null 2>&1; then
         valgrind --leak-check=full --show-leak-kinds=all \
                  --errors-for-leak-kinds=definite,indirect,possible \
                  --error-exitcode=99 --log-file="$TMP_DIR/vg.log" "$@"

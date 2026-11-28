@@ -516,33 +516,36 @@ void PrintTables(Tables *pTables)
 		printf("LL Table:\n");
 	else
 		printf("LL(1) Table:\n");
-	for ( x = 0; x < pTables->countNonTerminals; x++ )
+	if ( pTables->tableLL )
 	{
-		for ( y = 0; y < pTables->countTerminals + 1; y++ )
+		for ( x = 0; x < pTables->countNonTerminals; x++ )
 		{
-			if ( pTables->tableLL[x][y] != NULL )
+			for ( y = 0; y < pTables->countTerminals + 1; y++ )
 			{
-				pProdList = pTables->tableLL[x][y];
-				if ( y < pTables->countTerminals )
-					printf("Table[%s, %s] = \n\t", pTables->aNonTerminals[x].strLexeme, pTables->aTerminals[y].strLexeme);
-				else
-					printf("Table[%s, $] = \n\t", pTables->aNonTerminals[x].strLexeme);
-
-				while ( pProdList != NULL )
+				if ( pTables->tableLL[x][y] != NULL )
 				{
-					for ( z = 0; z < pTables->aProds[pProdList->idProd].count; z++ )
+					pProdList = pTables->tableLL[x][y];
+					if ( y < pTables->countTerminals )
+						printf("Table[%s, %s] = \n\t", pTables->aNonTerminals[x].strLexeme, pTables->aTerminals[y].strLexeme);
+					else
+						printf("Table[%s, $] = \n\t", pTables->aNonTerminals[x].strLexeme);
+
+					while ( pProdList != NULL )
 					{
-						printf("%s ", pTables->aProds[pProdList->idProd].aSymbols[z].strLexeme);
-						if ( z == 0 )
+						for ( z = 0; z < pTables->aProds[pProdList->idProd].count; z++ )
 						{
-							printf("-> ");
+							printf("%s ", pTables->aProds[pProdList->idProd].aSymbols[z].strLexeme);
+							if ( z == 0 )
+							{
+								printf("-> ");
+							}
 						}
+						if ( pProdList->next != NULL )
+							printf("\n\t");
+						pProdList = pProdList->next;
 					}
-					if ( pProdList->next != NULL )
-						printf("\n\t");
-					pProdList = pProdList->next;
+					printf("\n");
 				}
-				printf("\n");
 			}
 		}
 	}

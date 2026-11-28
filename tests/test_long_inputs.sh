@@ -92,19 +92,20 @@ int main(int argc, char **argv) {
     if (argc < 2) { fprintf(stderr, "Uso: %s <file_input>\\n", argv[0]); return 1; }
     FILE *f = fopen(argv[1], "r");
     if (!f) { perror("fopen"); return 1; }
-    fseek(f, 0, SEEK_END);
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return 1; }
     long sz = ftell(f);
+    if (sz < 0) { fclose(f); return 1; }
     rewind(f);
-    char *buf = malloc(sz + 1);
+    char *buf = malloc((size_t)sz + 1);
     if (!buf) { fclose(f); return 1; }
-    fread(buf, 1, sz, f);
-    buf[sz] = '\\0';
+    size_t nread = fread(buf, 1, (size_t)sz, f);
+    buf[nread] = '\\0';
     fclose(f);
 
     /* Strip trailing whitespace (newline inclusa) */
-    while (sz > 0 && (buf[sz-1] == '\\n' || buf[sz-1] == '\\r' ||
-                      buf[sz-1] == ' '  || buf[sz-1] == '\\t')) {
-        buf[--sz] = '\\0';
+    while (nread > 0 && (buf[nread - 1] == '\\n' || buf[nread - 1] == '\\r' ||
+                         buf[nread - 1] == ' '   || buf[nread - 1] == '\\t')) {
+        buf[--nread] = '\\0';
     }
 
     LexerState st = { buf, 0 };
@@ -131,8 +132,8 @@ fi
 
 # --- 7. Compilazione in tre fasi ---
 echo "=== Compilazione ==="
-gcc -Wall -c -o parser_gen.o parser_nomain.c
-gcc -Wall -c -o driver.o     driver.c
+gcc -std=c11 -Wall -Wextra -pedantic -c -o parser_gen.o parser_nomain.c
+gcc -std=c11 -Wall -Wextra -pedantic -Werror -c -o driver.o driver.c
 gcc -o test_parser parser_gen.o driver.o -lm
 
 # --- 8. Generazione input di test ---
@@ -195,7 +196,8 @@ for f in input_err_*.txt; do
 done
 
 # --- 11. Valgrind: validi e invalidi ---
-if command -v valgrind >/dev/null; then
+if [ "${VLC_NO_VALGRIND:-0}" != "1" ] && command -v valgrind >/dev/null; then
+#if command -v valgrind >/dev/null; then
     echo "=== Valgrind ==="
     VG_OPTS="--error-exitcode=42 --leak-check=full --errors-for-leak-kinds=definite"
 

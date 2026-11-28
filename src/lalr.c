@@ -211,6 +211,18 @@ static int FindItemInState(const LalrState *st, int prodId, int dotPos)
 	return -1;
 }
 
+static void FreeLalrStateItems(LalrState *st)
+{
+	if (!st || !st->items)
+		return;
+	for (int j = 0; j < st->numItems; j++)
+		free(st->items[j].lookaheads);
+	free(st->items);
+	st->items = NULL;
+	st->numItems = 0;
+	st->capItems = 0;
+}
+
 static int AddOrMergeItem(LalrState *st, int prodId, int dotPos, const int *la,
 						  int numTermPlusDollar)
 {
@@ -234,18 +246,24 @@ static int AddOrMergeItem(LalrState *st, int prodId, int dotPos, const int *la,
 
 	if (st->numItems >= st->capItems)
 	{
-		st->capItems = st->capItems ? st->capItems * 2 : 16;
-		st->items = (LalrItem *)realloc(st->items, st->capItems * sizeof(LalrItem));
+		int newCap = st->capItems ? st->capItems * 2 : 16;
+		LalrItem *tmp = (LalrItem *)realloc(st->items, (size_t)newCap * sizeof(LalrItem));
+		if (!tmp)
+			return -1;
+		st->items = tmp;
+		st->capItems = newCap;
 	}
+
+	int *laCopy = (int *)calloc((size_t)numTermPlusDollar, sizeof(int));
+	if (!laCopy)
+		return -1;
+	if (la)
+		memcpy(laCopy, la, (size_t)numTermPlusDollar * sizeof(int));
 
 	LalrItem *it = &st->items[st->numItems++];
 	it->prodId = prodId;
 	it->dotPos = dotPos;
-	it->lookaheads = (int *)calloc(numTermPlusDollar, sizeof(int));
-	if (la)
-	{
-		memcpy(it->lookaheads, la, numTermPlusDollar * sizeof(int));
-	}
+	it->lookaheads = laCopy;
 	return 1;
 }
 
@@ -254,11 +272,11 @@ static void ComputeSuffixFirst(const Tables *pTables, int prodId, int startIdx, 
 {
 	int numTerms = pTables->countTerminals;
 	int dollarIdx = numTerms;
-	memset(outLA, 0, (numTerms + 1) * sizeof(int));
+	memset(outLA, 0, (size_t)(numTerms + 1) * sizeof(int));
 
 	if (prodId < 0)
 	{
-		memcpy(outLA, parentLA, (numTerms + 1) * sizeof(int));
+		memcpy(outLA, parentLA, (size_t)(numTerms + 1) * sizeof(int));
 		return;
 	}
 
@@ -312,13 +330,13 @@ static int GetStartSymbolId(const Tables *pTables)
 	return 0;
 }
 
-static void ComputeClosure(const Tables *pTables, LalrState *st, int withLookahead)
+static int ComputeClosure(const Tables *pTables, LalrState *st, int withLookahead)
 {
 	int numTerms = pTables->countTerminals;
 	int startId = GetStartSymbolId(pTables);
 	int *tempLA = (int *)malloc((size_t)(numTerms + 1) * sizeof(int));
 	if (!tempLA)
-		return;
+		return 0;
 	int changed = 1;
 
 	while (changed)
@@ -365,16 +383,21 @@ static void ComputeClosure(const Tables *pTables, LalrState *st, int withLookahe
 				{
 					if (pTables->aProds[pr].aSymbols[0].id == nextId)
 					{
-						if (AddOrMergeItem(st, pr, 1, tempLA, numTerms + 1))
+						int rc = AddOrMergeItem(st, pr, 1, tempLA, numTerms + 1);
+						if (rc < 0)
 						{
-							changed = 1;
+							free(tempLA);
+							return 0;
 						}
+						if (rc > 0)
+							changed = 1;
 					}
 				}
 			}
 		}
 	}
 	free(tempLA);
+	return 1;
 }
 
 static int SameLR0Core(const LalrState *a, const LalrState *b)
@@ -389,16 +412,18 @@ static int SameLR0Core(const LalrState *a, const LalrState *b)
 	return 1;
 }
 
-static void AddAction(LalrTables *pLalr, int stateId, int termId, LalrActionType type, int val)
+static int AddAction(LalrTables *pLalr, int stateId, int termId, LalrActionType type, int val)
 {
 	LalrAction *head = pLalr->actionTable[stateId][termId];
 	for (LalrAction *cur = head; cur != NULL; cur = cur->next)
 	{
 		if (cur->type == type && cur->value == val)
-			return;
+			return 1;
 	}
 
 	LalrAction *node = (LalrAction *)calloc(1, sizeof(LalrAction));
+	if (!node)
+		return 0;
 	node->type = type;
 	node->value = val;
 
@@ -415,6 +440,7 @@ static void AddAction(LalrTables *pLalr, int stateId, int termId, LalrActionType
 		pLalr->numConflicts++;
 		pLalr->isLALR1 = 0;
 	}
+	return 1;
 }
 
 int BuildLALR1(Tables *pTables, LalrTables *pLalr)
@@ -439,18 +465,27 @@ int BuildLALR1(Tables *pTables, LalrTables *pLalr)
 	s0->id = 0;
 	s0->transitions = (int *)malloc((size_t)totalSyms * sizeof(int));
 	if (!s0->transitions)
+	{
+		FreeLalrTables(pLalr, pTables);
 		return 0;
+	}
 	for (int k = 0; k < totalSyms; k++)
 		s0->transitions[k] = -1;
 
 	int *initLA = (int *)calloc((size_t)(numT + 1), sizeof(int));
 	if (!initLA)
+	{
+		FreeLalrTables(pLalr, pTables);
 		return 0;
+	}
 	initLA[numT] = 1;
-	AddOrMergeItem(s0, -1, 1, initLA, numT + 1);
+	int rc0 = AddOrMergeItem(s0, -1, 1, initLA, numT + 1);
 	free(initLA);
-
-	ComputeClosure(pTables, s0, 0);
+	if (rc0 < 0 || !ComputeClosure(pTables, s0, 0))
+	{
+		FreeLalrTables(pLalr, pTables);
+		return 0;
+	}
 
 	for (int stIdx = 0; stIdx < pLalr->numStates; stIdx++)
 	{
@@ -484,12 +519,22 @@ int BuildLALR1(Tables *pTables, LalrTables *pLalr)
 				}
 				if (match)
 				{
-					AddOrMergeItem(&candidate, pId, dot + 1, NULL, numT + 1);
+					if (AddOrMergeItem(&candidate, pId, dot + 1, NULL, numT + 1) < 0)
+					{
+						FreeLalrStateItems(&candidate);
+						FreeLalrTables(pLalr, pTables);
+						return 0;
+					}
 				}
 			}
 			if (candidate.numItems == 0)
 				continue;
-			ComputeClosure(pTables, &candidate, 0);
+			if (!ComputeClosure(pTables, &candidate, 0))
+			{
+				FreeLalrStateItems(&candidate);
+				FreeLalrTables(pLalr, pTables);
+				return 0;
+			}
 			int existing = -1;
 			for (int k = 0; k < pLalr->numStates; k++)
 			{
@@ -502,24 +547,22 @@ int BuildLALR1(Tables *pTables, LalrTables *pLalr)
 			if (existing >= 0)
 			{
 				pLalr->states[stIdx].transitions[sym] = existing;
-				for (int j = 0; j < candidate.numItems; j++)
-					free(candidate.items[j].lookaheads);
-				free(candidate.items);
+				FreeLalrStateItems(&candidate);
 			}
 			else
 			{
 				if (pLalr->numStates >= pLalr->capStates)
 				{
-					pLalr->capStates *= 2;
-					LalrState *tmp = (LalrState *)realloc(pLalr->states, (size_t)pLalr->capStates * sizeof(LalrState));
+					int newCap = pLalr->capStates * 2;
+					LalrState *tmp = (LalrState *)realloc(pLalr->states, (size_t)newCap * sizeof(LalrState));
 					if (!tmp)
 					{
-						for (int j = 0; j < candidate.numItems; j++)
-							free(candidate.items[j].lookaheads);
-						free(candidate.items);
+						FreeLalrStateItems(&candidate);
+						FreeLalrTables(pLalr, pTables);
 						return 0;
 					}
 					pLalr->states = tmp;
+					pLalr->capStates = newCap;
 				}
 
 				int newId = pLalr->numStates++;
@@ -527,9 +570,9 @@ int BuildLALR1(Tables *pTables, LalrTables *pLalr)
 				candidate.transitions = (int *)malloc((size_t)totalSyms * sizeof(int));
 				if (!candidate.transitions)
 				{
-					for (int j = 0; j < candidate.numItems; j++)
-						free(candidate.items[j].lookaheads);
-					free(candidate.items);
+					FreeLalrStateItems(&candidate);
+					pLalr->numStates--;
+					FreeLalrTables(pLalr, pTables);
 					return 0;
 				}
 				for (int k = 0; k < totalSyms; k++)
@@ -548,7 +591,11 @@ int BuildLALR1(Tables *pTables, LalrTables *pLalr)
 		{
 			LalrState *st = &pLalr->states[stIdx];
 			int beforeCount = st->numItems;
-			ComputeClosure(pTables, st, 1);
+			if (!ComputeClosure(pTables, st, 1))
+			{
+				FreeLalrTables(pLalr, pTables);
+				return 0;
+			}
 			if (st->numItems != beforeCount)
 				changed = 1;
 			for (int it = 0; it < st->numItems; it++)
@@ -569,31 +616,44 @@ int BuildLALR1(Tables *pTables, LalrTables *pLalr)
 				if (symIdx >= 0 && st->transitions[symIdx] >= 0)
 				{
 					int targetSt = st->transitions[symIdx];
-					if (AddOrMergeItem(&pLalr->states[targetSt], pId, dot + 1,
-									   st->items[it].lookaheads, numT + 1))
+					int rc = AddOrMergeItem(&pLalr->states[targetSt], pId, dot + 1,
+									        st->items[it].lookaheads, numT + 1);
+					if (rc < 0)
 					{
-						changed = 1;
+						FreeLalrTables(pLalr, pTables);
+						return 0;
 					}
+					if (rc > 0)
+						changed = 1;
 				}
 			}
 		}
 	}
 
 	if (pLalr->numStates <= 0)
+	{
+		FreeLalrTables(pLalr, pTables);
 		return 0;
+	}
 
 	size_t nStates = (size_t)pLalr->numStates;
 	pLalr->actionTable = (LalrAction ***)calloc(nStates, sizeof(LalrAction **));
 	pLalr->gotoTable   = (int **)calloc(nStates, sizeof(int *));
 	if (!pLalr->actionTable || !pLalr->gotoTable)
+	{
+		FreeLalrTables(pLalr, pTables);
 		return 0;
+	}
 
 	for (int stIdx = 0; stIdx < pLalr->numStates; stIdx++)
 	{
 		pLalr->actionTable[stIdx] = (LalrAction **)calloc((size_t)(numT + 1), sizeof(LalrAction *));
 		pLalr->gotoTable[stIdx] = (int *)malloc((size_t)numNT * sizeof(int));
 		if (!pLalr->actionTable[stIdx] || !pLalr->gotoTable[stIdx])
+		{
+			FreeLalrTables(pLalr, pTables);
 			return 0;
+		}
 		for (int nt = 0; nt < numNT; nt++)
 		{
 			pLalr->gotoTable[stIdx][nt] = pLalr->states[stIdx].transitions[numT + nt];
@@ -603,7 +663,11 @@ int BuildLALR1(Tables *pTables, LalrTables *pLalr)
 		{
 			if (st->transitions[t] >= 0)
 			{
-				AddAction(pLalr, stIdx, t, ACT_SHIFT, st->transitions[t]);
+				if (!AddAction(pLalr, stIdx, t, ACT_SHIFT, st->transitions[t]))
+				{
+					FreeLalrTables(pLalr, pTables);
+					return 0;
+				}
 			}
 		}
 		for (int it = 0; it < st->numItems; it++)
@@ -612,7 +676,11 @@ int BuildLALR1(Tables *pTables, LalrTables *pLalr)
 			int dot = st->items[it].dotPos;
 			if (pId == -1 && dot == 2)
 			{
-				AddAction(pLalr, stIdx, numT, ACT_ACCEPT, 0);
+				if (!AddAction(pLalr, stIdx, numT, ACT_ACCEPT, 0))
+				{
+					FreeLalrTables(pLalr, pTables);
+					return 0;
+				}
 			}
 			else if (pId >= 0 && dot == pTables->aProds[pId].count)
 			{
@@ -620,7 +688,11 @@ int BuildLALR1(Tables *pTables, LalrTables *pLalr)
 				{
 					if (st->items[it].lookaheads[t])
 					{
-						AddAction(pLalr, stIdx, t, ACT_REDUCE, pId);
+						if (!AddAction(pLalr, stIdx, t, ACT_REDUCE, pId))
+						{
+							FreeLalrTables(pLalr, pTables);
+							return 0;
+						}
 					}
 				}
 			}
@@ -652,29 +724,48 @@ static int AddNewNonTerminal(Tables *pTables, const char *baseName)
 	}
 
 	int idx = pTables->countNonTerminals;
-	pTables->aNonTerminals = (Symbol *)realloc(pTables->aNonTerminals, (idx + 1) * sizeof(Symbol));
+	char *dup = strdup(candidate);
+	if (!dup)
+		return -1;
+	Symbol *tmp = (Symbol *)realloc(pTables->aNonTerminals, (size_t)(idx + 1) * sizeof(Symbol));
+	if (!tmp)
+	{
+		free(dup);
+		return -1;
+	}
+	pTables->aNonTerminals = tmp;
 	memset(&pTables->aNonTerminals[idx], 0, sizeof(Symbol));
 	pTables->aNonTerminals[idx].Type = T_NONTERMINAL;
 	pTables->aNonTerminals[idx].id = idx;
-	pTables->aNonTerminals[idx].strLexeme = strdup(candidate);
+	pTables->aNonTerminals[idx].strLexeme = dup;
 	pTables->countNonTerminals++;
+	pTables->countTempNonTerminals = pTables->countNonTerminals;
 	return idx;
 }
 
-static void AppendProduction(Tables *pTables, int lhsId, const Symbol *rhs, int rhsCount)
+static int AppendProduction(Tables *pTables, int lhsId, const Symbol *rhs, int rhsCount)
 {
 	int idx = pTables->countProds;
-	pTables->aProds =
-		(ArrayProduction *)realloc(pTables->aProds, (idx + 1) * sizeof(ArrayProduction));
+	Symbol *syms = (Symbol *)malloc((size_t)(1 + rhsCount) * sizeof(Symbol));
+	if (!syms)
+		return 0;
+	syms[0] = pTables->aNonTerminals[lhsId];
+	for (int i = 0; i < rhsCount; i++)
+		syms[i + 1] = rhs[i];
+
+	ArrayProduction *tmp = (ArrayProduction *)realloc(pTables->aProds, (size_t)(idx + 1) * sizeof(ArrayProduction));
+	if (!tmp)
+	{
+		free(syms);
+		return 0;
+	}
+	pTables->aProds = tmp;
 	pTables->aProds[idx].count = 1 + rhsCount;
 	pTables->aProds[idx].strAction = NULL;
-	pTables->aProds[idx].aSymbols = (Symbol *)malloc((1 + rhsCount) * sizeof(Symbol));
-	pTables->aProds[idx].aSymbols[0] = pTables->aNonTerminals[lhsId];
-	for (int i = 0; i < rhsCount; i++)
-	{
-		pTables->aProds[idx].aSymbols[i + 1] = rhs[i];
-	}
+	pTables->aProds[idx].aSymbols = syms;
 	pTables->countProds++;
+	pTables->countTempProds = pTables->countProds;
+	return 1;
 }
 
 static void RemoveProductionAt(Tables *pTables, int prodIdx)
@@ -708,8 +799,10 @@ static int EliminateLeftRecursion(Tables *pTables)
 					Symbol *gamma = NULL;
 					if (gammaLen > 0)
 					{
-						gamma = (Symbol *)malloc(gammaLen * sizeof(Symbol));
-						memcpy(gamma, &pTables->aProds[p].aSymbols[2], gammaLen * sizeof(Symbol));
+						gamma = (Symbol *)malloc((size_t)gammaLen * sizeof(Symbol));
+						if (!gamma)
+							return -1;
+						memcpy(gamma, &pTables->aProds[p].aSymbols[2], (size_t)gammaLen * sizeof(Symbol));
 					}
 					RemoveProductionAt(pTables, p);
 
@@ -720,14 +813,24 @@ static int EliminateLeftRecursion(Tables *pTables)
 						{
 							int deltaLen = pTables->aProds[q].count - 1;
 							Symbol *newRhs =
-								(Symbol *)malloc((deltaLen + gammaLen + 1) * sizeof(Symbol));
+								(Symbol *)malloc((size_t)(deltaLen + gammaLen + 1) * sizeof(Symbol));
+							if (!newRhs)
+							{
+								free(gamma);
+								return -1;
+							}
 							if (deltaLen > 0)
 								memcpy(newRhs, &pTables->aProds[q].aSymbols[1],
-									   deltaLen * sizeof(Symbol));
+									   (size_t)deltaLen * sizeof(Symbol));
 							if (gammaLen > 0)
-								memcpy(newRhs + deltaLen, gamma, gammaLen * sizeof(Symbol));
-							AppendProduction(pTables, i, newRhs, deltaLen + gammaLen);
+								memcpy(newRhs + deltaLen, gamma, (size_t)gammaLen * sizeof(Symbol));
+							int ok = AppendProduction(pTables, i, newRhs, deltaLen + gammaLen);
 							free(newRhs);
+							if (!ok)
+							{
+								free(gamma);
+								return -1;
+							}
 						}
 					}
 					free(gamma);
@@ -756,10 +859,18 @@ static int EliminateLeftRecursion(Tables *pTables)
 		{
 			anyChanged = 1;
 			int newNT = AddNewNonTerminal(pTables, pTables->aNonTerminals[i].strLexeme);
+			if (newNT < 0)
+				return -1;
 
-			int *isAlpha = (int *)calloc(pTables->countProds, sizeof(int));
-			int *isBeta = (int *)calloc(pTables->countProds, sizeof(int));
 			int oldCount = pTables->countProds;
+			int *isAlpha = (int *)calloc((size_t)oldCount, sizeof(int));
+			int *isBeta = (int *)calloc((size_t)oldCount, sizeof(int));
+			if (!isAlpha || !isBeta)
+			{
+				free(isAlpha);
+				free(isBeta);
+				return -1;
+			}
 
 			for (int p = 0; p < oldCount; p++)
 			{
@@ -783,12 +894,14 @@ static int EliminateLeftRecursion(Tables *pTables)
 				if (isBeta[p])
 				{
 					int betaLen = pTables->aProds[p].count - 1;
-					Symbol *rhs = (Symbol *)malloc((betaLen + 1) * sizeof(Symbol));
+					Symbol *rhs = (Symbol *)malloc((size_t)(betaLen + 1) * sizeof(Symbol));
+					if (!rhs) { free(isAlpha); free(isBeta); return -1; }
 					if (betaLen > 0)
-						memcpy(rhs, &pTables->aProds[p].aSymbols[1], betaLen * sizeof(Symbol));
+						memcpy(rhs, &pTables->aProds[p].aSymbols[1], (size_t)betaLen * sizeof(Symbol));
 					rhs[betaLen] = pTables->aNonTerminals[newNT];
-					AppendProduction(pTables, i, rhs, betaLen + 1);
+					int ok = AppendProduction(pTables, i, rhs, betaLen + 1);
 					free(rhs);
+					if (!ok) { free(isAlpha); free(isBeta); return -1; }
 				}
 			}
 
@@ -797,15 +910,22 @@ static int EliminateLeftRecursion(Tables *pTables)
 				if (isAlpha[p])
 				{
 					int alphaLen = pTables->aProds[p].count - 2;
-					Symbol *rhs = (Symbol *)malloc((alphaLen + 1) * sizeof(Symbol));
+					Symbol *rhs = (Symbol *)malloc((size_t)(alphaLen + 1) * sizeof(Symbol));
+					if (!rhs) { free(isAlpha); free(isBeta); return -1; }
 					if (alphaLen > 0)
-						memcpy(rhs, &pTables->aProds[p].aSymbols[2], alphaLen * sizeof(Symbol));
+						memcpy(rhs, &pTables->aProds[p].aSymbols[2], (size_t)alphaLen * sizeof(Symbol));
 					rhs[alphaLen] = pTables->aNonTerminals[newNT];
-					AppendProduction(pTables, newNT, rhs, alphaLen + 1);
+					int ok = AppendProduction(pTables, newNT, rhs, alphaLen + 1);
 					free(rhs);
+					if (!ok) { free(isAlpha); free(isBeta); return -1; }
 				}
 			}
-			AppendProduction(pTables, newNT, NULL, 0);
+			if (!AppendProduction(pTables, newNT, NULL, 0))
+			{
+				free(isAlpha);
+				free(isBeta);
+				return -1;
+			}
 
 			for (int p = oldCount - 1; p >= 0; p--)
 			{
@@ -844,7 +964,6 @@ static int PerformLeftFactoring(Tables *pTables)
 				{
 					if (pTables->aProds[p2].aSymbols[0].id != nt || pTables->aProds[p2].count <= 1)
 						continue;
-						
 
 					int common = 0;
 					while (common < 64 &&
@@ -872,8 +991,12 @@ static int PerformLeftFactoring(Tables *pTables)
 				anyChanged = 1;
 				progress = 1;
 				int newNT = AddNewNonTerminal(pTables, pTables->aNonTerminals[nt].strLexeme);
+				if (newNT < 0)
+					return -1;
 				int oldCount = pTables->countProds;
-				int *matched = (int *)calloc(oldCount, sizeof(int));
+				int *matched = (int *)calloc((size_t)oldCount, sizeof(int));
+				if (!matched)
+					return -1;
 
 				for (int p = 0; p < oldCount; p++)
 				{
@@ -893,19 +1016,33 @@ static int PerformLeftFactoring(Tables *pTables)
 						{
 							matched[p] = 1;
 							int remLen = pTables->aProds[p].count - 1 - bestLen;
-							AppendProduction(pTables, newNT,
-											 remLen > 0 ? &pTables->aProds[p].aSymbols[1 + bestLen]
-														: NULL,
-											 remLen);
+							if (!AppendProduction(pTables, newNT,
+											      remLen > 0 ? &pTables->aProds[p].aSymbols[1 + bestLen]
+														     : NULL,
+											      remLen))
+							{
+								free(matched);
+								return -1;
+							}
 						}
 					}
 				}
 
-				Symbol *newRhs = (Symbol *)malloc((bestLen + 1) * sizeof(Symbol));
-				memcpy(newRhs, bestPrefix, bestLen * sizeof(Symbol));
+				Symbol *newRhs = (Symbol *)malloc((size_t)(bestLen + 1) * sizeof(Symbol));
+				if (!newRhs)
+				{
+					free(matched);
+					return -1;
+				}
+				memcpy(newRhs, bestPrefix, (size_t)bestLen * sizeof(Symbol));
 				newRhs[bestLen] = pTables->aNonTerminals[newNT];
-				AppendProduction(pTables, nt, newRhs, bestLen + 1);
+				int ok = AppendProduction(pTables, nt, newRhs, bestLen + 1);
 				free(newRhs);
+				if (!ok)
+				{
+					free(matched);
+					return -1;
+				}
 
 				for (int p = oldCount - 1; p >= 0; p--)
 				{
@@ -976,7 +1113,14 @@ int ConvertLALRtoLL1(Tables *pTables, ConversionReport *pRep)
 		                  NULL);
 	}
 
-	if (EliminateLeftRecursion(pTables))
+	int lr = EliminateLeftRecursion(pTables);
+	if (lr < 0)
+	{
+		fprintf(stderr, "Error: Out of memory during left-recursion elimination.\n");
+		pRep->success = 0;
+		return 0;
+	}
+	if (lr > 0)
 	{
 		AddConversionStep(pRep, "2. Elimination of Left Recursion",
 						  "Left recursion (immediate and indirect) removed by introducing "
@@ -988,7 +1132,15 @@ int ConvertLALRtoLL1(Tables *pTables, ConversionReport *pRep)
 		AddConversionStep(pRep, "2. Left Recursion Check",
 						  "No left recursion detected in the grammar.", NULL);
 	}
-	if (PerformLeftFactoring(pTables))
+
+	int lf = PerformLeftFactoring(pTables);
+	if (lf < 0)
+	{
+		fprintf(stderr, "Error: Out of memory during left factoring.\n");
+		pRep->success = 0;
+		return 0;
+	}
+	if (lf > 0)
 	{
 		AddConversionStep(pRep, "3. Left Factoring",
 						  "Extracted common prefixes between alternative productions to eliminate "

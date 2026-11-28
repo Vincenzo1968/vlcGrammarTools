@@ -22,8 +22,8 @@ fi
 
 VG="valgrind --leak-check=full --show-leak-kinds=all --track-origins=yes --error-exitcode=42"
 
-if ! command -v valgrind >/dev/null 2>&1; then
-    echo "valgrind is not installed; skipping."
+if [ "${VLC_NO_VALGRIND:-0}" = "1" ] || ! command -v valgrind >/dev/null 2>&1; then
+    echo "valgrind disabled or not installed; skipping."
     exit 77
 fi
 
