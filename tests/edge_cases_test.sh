@@ -631,6 +631,46 @@ else
     fail "ParseLL1: ThreadSanitizer o rientranza fallita"
 fi
 
+# ============================================================================
+# 15. Analisi CFG (non generanti/irraggiungibili), file vuoto, token > 511 char
+# ============================================================================
+echo "[TEST 15] CFG non-produttiva, file vuoto, token >511 char"
+cat << 'EOF' > non_prod.grm
+s : a ;
+a : a 'x' ;
+EOF
+set +e
+run_vg "$VLC_BIN" non_prod.grm >"$TMP_DIR/np.out" 2>"$TMP_DIR/np.err"
+RC=$?
+set -e
+if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && grep -qi "non-productive" "$TMP_DIR/np.err"; then
+    pass "Start symbol non-produttivo rifiutato (exit=$RC)"
+else
+    fail "Start symbol non-produttivo (exit=$RC)"
+fi
+
+: > empty_file.grm
+set +e
+run_vg "$VLC_BIN" empty_file.grm >"$TMP_DIR/emp.out" 2>"$TMP_DIR/emp.err"
+RC=$?
+set -e
+if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && grep -qi "empty" "$TMP_DIR/emp.err"; then
+    pass "File vuoto produce errore esplicito (exit=$RC)"
+else
+    fail "File vuoto (exit=$RC)"
+fi
+
+python3 -c 'print("s : \"" + "a"*600 + "\" ;")' > long_tok.grm
+set +e
+run_vg "$VLC_BIN" long_tok.grm >"$TMP_DIR/lt.out" 2>"$TMP_DIR/lt.err"
+RC=$?
+set -e
+if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && grep -qi "maximum length" "$TMP_DIR/lt.err"; then
+    pass "Token >511 caratteri rifiutato senza troncamento silenzioso (exit=$RC)"
+else
+    fail "Token >511 caratteri (exit=$RC)"
+fi
+
 echo "============================================================"
 echo "EDGE CASES SUMMARY: $PASS passed, $FAIL failed."
 echo "============================================================"

@@ -63,19 +63,27 @@ int ReadFile(char *szFileName, ScannerParams *p)
 	fp = fopen(szFileName, "rb");
 	if ( fp == NULL )
 	{
-		printf("Error opening file '%s'.\n", szFileName);
+		fprintf(stderr, "Error opening file '%s'.\n", szFileName);
 		return 0;
 	}
 
-	if ( fseek(fp, 0, SEEK_END) )
+	if ( fseek(fp, 0, SEEK_END) != 0 )
 	{
+		fprintf(stderr, "Error seeking file '%s'.\n", szFileName);
 		fclose(fp);
 		return 0;
 	}
 
 	dimFile = ftell(fp);
-	if ( dimFile <= 0 )
+	if ( dimFile < 0 )
 	{
+		fprintf(stderr, "Error reading size of file '%s'.\n", szFileName);
+		fclose(fp);
+		return 0;
+	}
+	if ( dimFile == 0 )
+	{
+		fprintf(stderr, "Error: file '%s' is empty.\n", szFileName);
 		fclose(fp);
 		return 0;
 	}
@@ -83,7 +91,7 @@ int ReadFile(char *szFileName, ScannerParams *p)
 	p->szInput = (char *)malloc((size_t)dimFile + 1);
 	if ( !p->szInput )
 	{
-		printf("Error: insufficient memory.\n");
+		fprintf(stderr, "Error: insufficient memory.\n");
 		fclose(fp);
 		p->szInput = NULL;
 		return 0;
@@ -92,6 +100,14 @@ int ReadFile(char *szFileName, ScannerParams *p)
 	fseek(fp, 0, SEEK_SET);
 
 	bytereads = fread(p->szInput, 1, (size_t)dimFile, fp);
+	if ( ferror(fp) )
+	{
+		fprintf(stderr, "Error reading file '%s'.\n", szFileName);
+		free(p->szInput);
+		p->szInput = NULL;
+		fclose(fp);
+		return 0;
+	}
 	p->szInput[bytereads] = '\0';
 
 	fclose(fp);
@@ -235,11 +251,20 @@ static char* ReadBalancedCodeBlock(ScannerParams *p, int isPrologue, int *pErrLi
 
 void GetNextToken(Token *pToken, ScannerParams *p)
 {
-	if (pToken->strAction) { free(pToken->strAction); pToken->strAction = NULL; }
+	
 	States state = S0;
 	char c;
 	int k = 0;
+	
+	int truncated = 0;
+	
 	int maxLex = (int)sizeof(pToken->lexeme) - 1;
+	
+	if (pToken->strAction)
+	{
+		free(pToken->strAction);
+		pToken->strAction = NULL;
+	}
 
 	if ( p->szInput == NULL )
 	{
@@ -279,6 +304,7 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 		{
 		case S0:
 			k = 0;
+			truncated = 0;
 			pToken->line = p->line;
 			pToken->column = p->column;
 
@@ -392,6 +418,7 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 				pToken->szValue[1] = '\0';
 
 				k = 0;
+				truncated = 0;
 				pToken->lexeme[k++] = c;
 
 				while (1)
@@ -420,13 +447,23 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 			break;
 		case S1:
 			if ( (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-			     (c >= '0' && c <= '9') || c == '_' )
+			     (c >= '0' && c <= '9') || (c == '_') )
 			{
 				if (k < maxLex) pToken->lexeme[k++] = c;
+				else truncated = 1;
 			}
 			else
 			{
 				pToken->lexeme[k] = '\0';
+				--p->pos;
+
+				if (truncated)
+				{
+					pToken->Type = T_SCAN_ERROR;
+					fprintf(stderr, "Scanner error: Line %d Column %d: Identifier exceeds maximum length (%d characters).\n",
+					        pToken->line, pToken->column, maxLex);
+					return;
+				}
 
 				if ( p->bNonTerminalLower )
 				{
@@ -442,7 +479,6 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 				pToken->line = p->line;
 				pToken->column = p->column;
 				snprintf(pToken->szValue, sizeof(pToken->szValue), "%s", pToken->lexeme);
-				--p->pos;
 
 				return;
 			}
@@ -537,6 +573,13 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 			else if ( c == '"' )
 			{
 				pToken->lexeme[k] = '\0';
+				if (truncated)
+				{
+					pToken->Type = T_SCAN_ERROR;
+					fprintf(stderr, "Scanner error: Line %d Column %d: String literal exceeds maximum length (%d characters).\n",
+					        pToken->line, pToken->column, maxLex);
+					return;
+				}
 				pToken->Type = T_TERMINAL;
 				snprintf(pToken->szValue, sizeof(pToken->szValue), "%s", pToken->lexeme);
 				return;
@@ -560,14 +603,15 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 			else
 			{
 				if (k < maxLex) pToken->lexeme[k++] = c;
+				else truncated = 1;
 			}
 			break;
 		case S6:
-			if ( c == '"' ) { if (k < maxLex) pToken->lexeme[k++] = '"'; state = S5; }
-			else if ( c == '\\' ) { if (k < maxLex) pToken->lexeme[k++] = '\\'; state = S5; }
-			else if ( c == 't' ) { if (k < maxLex) pToken->lexeme[k++] = '\t'; state = S5; }
-			else if ( c == 'r' ) { if (k < maxLex) pToken->lexeme[k++] = '\r'; state = S5; }
-			else if ( c == 'n' ) { if (k < maxLex) pToken->lexeme[k++] = '\n'; state = S5; }
+			if ( c == '"' ) { if (k < maxLex) pToken->lexeme[k++] = '"'; else truncated = 1; state = S5; }
+			else if ( c == '\\' ) { if (k < maxLex) pToken->lexeme[k++] = '\\'; else truncated = 1; state = S5; }
+			else if ( c == 't' ) { if (k < maxLex) pToken->lexeme[k++] = '\t'; else truncated = 1; state = S5; }
+			else if ( c == 'r' ) { if (k < maxLex) pToken->lexeme[k++] = '\r'; else truncated = 1; state = S5; }
+			else if ( c == 'n' ) { if (k < maxLex) pToken->lexeme[k++] = '\n'; else truncated = 1; state = S5; }
 			else if ( c == '\0' )
 			{
 				--p->pos;

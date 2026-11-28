@@ -270,6 +270,14 @@ int main(int argc, char **argv)
 
     /* --- 2. LL(1) AND LALR(1) ANALYSIS --- */
     Ordina(&tables);
+    
+    if (!CheckGrammarSanity(&tables))
+    {
+        FreeArrays(&tables);
+        myopt_FreeParser(optParser);
+        return 1;
+    }
+    
     MakeNullableSet(&tables);
     MakeFirstSets(&tables);
     MakeFollowSets(&tables);

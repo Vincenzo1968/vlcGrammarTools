@@ -113,6 +113,8 @@ void FreeArrays(Tables *pTables);
 
 void Ordina(Tables *pTables);
 
+int CheckGrammarSanity(const Tables *pTables);
+
 void MakeNullableSet(Tables *pTables);
 void MakeFirstSets(Tables *pTables);
 void MakeFollowSets(Tables *pTables);

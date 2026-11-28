@@ -1018,50 +1018,111 @@ void Ordina(Tables *pTables)
 	free(pQueue);
 }
 
-/*
-int MutuallyRecursive(Tables *pTables)
+int CheckGrammarSanity(const Tables *pTables)
 {
-	// A : B A a
-	//  | ;
+	if (!pTables || pTables->countNonTerminals <= 0 || pTables->countProds <= 0)
+		return 0;
 
-	// B : b B c
-	//  | A A ;
+	int nNT = pTables->countNonTerminals;
+	int startId = (pTables->startSymbolId >= 0 && pTables->startSymbolId < nNT)
+	              ? pTables->startSymbolId : 0;
 
-    // Mutual recursion complicates our task... 
-
-	int index1, index2;
-	int count;
-
-	count = 0;
-
-	for ( index1 = 0; index1 < pTables->countProds - 1; index1++ )
+	unsigned char *isGen = (unsigned char *)calloc((size_t)nNT, sizeof(unsigned char));
+	unsigned char *isReach = (unsigned char *)calloc((size_t)nNT, sizeof(unsigned char));
+	int *queue = (int *)malloc((size_t)nNT * sizeof(int));
+	if (!isGen || !isReach || !queue)
 	{
-		if ( pTables->aProds[index1].count == 1 )
-			continue;
+		free(isGen);
+		free(isReach);
+		free(queue);
+		fprintf(stderr, "Insufficient memory during grammar sanity check.\n");
+		return 0;
+	}
 
-		if ( pTables->aProds[index1].aSymbols[1].Type != T_NONTERMINAL )
-			continue;
-
-		for ( index2 = index1 + 1; index2 < pTables->countProds; index2++ )
+	/* 1. Non-terminali produttivi (generanti): punto fisso bottom-up */
+	int changed;
+	do {
+		changed = 0;
+		for (int p = 0; p < pTables->countProds; p++)
 		{
-			if ( pTables->aProds[index2].count == 1 )
+			int lhs = pTables->aProds[p].aSymbols[0].id;
+			if (lhs < 0 || lhs >= nNT || isGen[lhs])
 				continue;
 
-			if ( pTables->aProds[index2].aSymbols[1].Type != T_NONTERMINAL )
-				continue;
-
-			if ( pTables->aProds[index1].aSymbols[0].id == pTables->aProds[index2].aSymbols[1].id 
-				&&
-				pTables->aProds[index2].aSymbols[0].id == pTables->aProds[index1].aSymbols[1].id )
+			int allGen = 1;
+			for (int y = 1; y < pTables->aProds[p].count; y++)
 			{
-				count++;
+				Symbol sym = pTables->aProds[p].aSymbols[y];
+				if (sym.Type == T_NONTERMINAL)
+				{
+					if (sym.id < 0 || sym.id >= nNT || !isGen[sym.id])
+					{
+						allGen = 0;
+						break;
+					}
+				}
+			}
+			if (allGen)
+			{
+				isGen[lhs] = 1;
+				changed = 1;
+			}
+		}
+	} while (changed);
+
+	/* 2. Non-terminali raggiungibili dallo start symbol: BFS */
+	int qHead = 0, qTail = 0;
+	isReach[startId] = 1;
+	queue[qTail++] = startId;
+	while (qHead < qTail)
+	{
+		int cur = queue[qHead++];
+		for (int p = 0; p < pTables->countProds; p++)
+		{
+			if (pTables->aProds[p].aSymbols[0].id != cur)
+				continue;
+			for (int y = 1; y < pTables->aProds[p].count; y++)
+			{
+				Symbol sym = pTables->aProds[p].aSymbols[y];
+				if (sym.Type == T_NONTERMINAL && sym.id >= 0 && sym.id < nNT && !isReach[sym.id])
+				{
+					isReach[sym.id] = 1;
+					queue[qTail++] = sym.id;
+				}
 			}
 		}
 	}
 
-	return count;
+	int ok = 1;
+	for (int nt = 0; nt < nNT; nt++)
+	{
+		if (!isReach[nt])
+		{
+			fprintf(stderr, "Warning: Non-terminal '%s' is unreachable from start symbol '%s'.\n",
+			        pTables->aNonTerminals[nt].strLexeme,
+			        pTables->aNonTerminals[startId].strLexeme);
+		}
+		if (!isGen[nt])
+		{
+			if (nt == startId)
+			{
+				fprintf(stderr, "Error: Start symbol '%s' is non-productive (derives no terminal strings).\n",
+				        pTables->aNonTerminals[nt].strLexeme);
+				ok = 0;
+			}
+			else
+			{
+				fprintf(stderr, "Warning: Non-terminal '%s' is non-productive (cannot derive any terminal string).\n",
+				        pTables->aNonTerminals[nt].strLexeme);
+			}
+		}
+	}
+
+	free(queue);
+	free(isReach);
+	free(isGen);
+	return ok;
 }
-*/
 
 void MakeFirstSets(Tables *pTables)
 {
