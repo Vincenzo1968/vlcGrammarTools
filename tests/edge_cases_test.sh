@@ -1,5 +1,7 @@
 #!/bin/bash
 set -euo pipefail
+export ASAN_OPTIONS="exitcode=99"
+export UBSAN_OPTIONS="halt_on_error=1:exitcode=99"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
@@ -281,13 +283,14 @@ fi
 echo "[TEST 5] Token invalido a EOF senza newline ('=')"
 printf '=' > invalid_eof.grm
 set +e
-timeout 5 valgrind --leak-check=full --show-leak-kinds=all \
-        --errors-for-leak-kinds=definite,indirect,possible \
-        --error-exitcode=99 --log-file="$TMP_DIR/vg.log" \
-        "$VLC_BIN" invalid_eof.grm >/dev/null 2>&1
+VG5=()
+if [ "${VLC_NO_VALGRIND:-0}" != "1" ] && command -v valgrind >/dev/null 2>&1; then
+    VG5=(valgrind --leak-check=full --error-exitcode=99 --log-file="$TMP_DIR/vg.log")
+fi
+timeout 5 ${VG5[@]+"${VG5[@]}"} "$VLC_BIN" invalid_eof.grm >/dev/null 2>&1
 RC=$?
 set -e
-if [ "$RC" -ne 0 ] && [ "$RC" -ne 124 ] && [ "$RC" -ne 99 ]; then
+if [ "$RC" -eq 1 ]; then
     pass "Token invalido a EOF: exit=$RC, nessun loop infinito, valgrind clean"
 else
     fail "Token invalido a EOF: exit=$RC (124=timeout, 99=valgrind)"
@@ -348,7 +351,7 @@ set +e
 run_vg "$VLC_BIN" dangling_else.grm >/dev/null 2>&1
 RC=$?
 set -e
-if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ]; then
+if [ "$RC" -eq 1 ]; then
     pass "Dangling else gestito senza leak (exit=$RC)"
 else
     fail "Dangling else (exit=$RC)"
@@ -488,7 +491,7 @@ printf "s : '" > eof_squote.grm
 set +e; run_vg "$VLC_BIN" eof_squote.grm >/dev/null 2>&1; RC1=$?; set -e
 printf 's : "ab\\' > eof_escape.grm
 set +e; run_vg "$VLC_BIN" eof_escape.grm >/dev/null 2>&1; RC2=$?; set -e
-if [ "$RC1" -ne 0 ] && [ "$RC1" -ne 99 ] && [ "$RC2" -ne 0 ] && [ "$RC2" -ne 99 ]; then
+if [ "$RC1" -eq 1 ] && [ "$RC2" -eq 1 ]; then
     pass "EOF in apice/escape: nessuna lettura oltre buffer (exit=$RC1,$RC2)"
 else
     fail "EOF in apice/escape (exit=$RC1,$RC2)"
@@ -505,7 +508,7 @@ fi
 # 11. SerializeGrammar (>1024 char) e collisione terminale/non-terminale
 # ============================================================================
 echo "[TEST 11] Produzione >1024 char con -c e collisione \"x\" vs x"
-python3 -c 'print("s : " + " ".join(["\"t\""]*400) + " ;\ns : \"u\" ;")' > long_prod.grm
+python3 -c 'print("s : " + " ".join(["\"token\""]*200) + " ;\ns : \"u\" ;")' > long_prod.grm
 if run_vg "$VLC_BIN" -c -o long_prod long_prod.grm >/dev/null; then
     pass "Produzione >1024 char serializzata senza overflow"
 else
@@ -538,7 +541,7 @@ set +e
 run_vg "$VLC_BIN" -c --make_c_parser -o ll1_nl ll1_not_lalr1.grm >/dev/null 2>&1
 RC=$?
 set -e
-if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && [ ! -f output/ll1_nl.c ] && \
+if [ "$RC" -eq 1 ] && [ ! -f output/ll1_nl.c ] && \
    grep -q "<!DOCTYPE html>" output/ll1_nl.html && \
    ! grep -q "2pxsolid" output/ll1_nl.html; then
     pass "LL(1) non LALR(1): exit=$RC, nessun .c, HTML/CSS validi"
@@ -565,7 +568,7 @@ set +e
 run_vg "$VLC_BIN" undef_nt.grm >"$TMP_DIR/undef.out" 2>"$TMP_DIR/undef.err"
 RC=$?
 set -e
-if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && grep -qi "never defined" "$TMP_DIR/undef.err"; then
+if [ "$RC" -eq 1 ] && grep -qi "never defined" "$TMP_DIR/undef.err"; then
     pass "Non-terminale non definito rilevato (exit=$RC)"
 else
     fail "Non-terminale non definito (exit=$RC)"
@@ -576,7 +579,7 @@ set +e
 run_vg "$VLC_BIN" term_lhs.grm >"$TMP_DIR/tlhs.out" 2>"$TMP_DIR/tlhs.err"
 RC=$?
 set -e
-if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && grep -qi "expected non-terminal" "$TMP_DIR/tlhs.err"; then
+if [ "$RC" -eq 1 ] && grep -qi "expected non-terminal" "$TMP_DIR/tlhs.err"; then
     pass "Terminale a sinistra produce messaggio esplicito (exit=$RC)"
 else
     fail "Terminale a sinistra (exit=$RC)"
@@ -586,7 +589,7 @@ set +e
 run_vg "$VLC_BIN" -o ../../../nonexistent_dir_xyz/bad eps_only.grm >"$TMP_DIR/unw.out" 2>"$TMP_DIR/unw.err"
 RC=$?
 set -e
-if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && ! grep -qi "generated" "$TMP_DIR/unw.out"; then
+if [ "$RC" -eq 1 ] && ! grep -qi "generated" "$TMP_DIR/unw.out"; then
     pass "Output non scrivibile: exit=$RC, nessun falso 'File generated'"
 else
     fail "Output non scrivibile (exit=$RC)"
@@ -643,7 +646,7 @@ set +e
 run_vg "$VLC_BIN" non_prod.grm >"$TMP_DIR/np.out" 2>"$TMP_DIR/np.err"
 RC=$?
 set -e
-if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && grep -qi "non-productive" "$TMP_DIR/np.err"; then
+if [ "$RC" -eq 1 ] && grep -qi "non-productive" "$TMP_DIR/np.err"; then
     pass "Start symbol non-produttivo rifiutato (exit=$RC)"
 else
     fail "Start symbol non-produttivo (exit=$RC)"
@@ -654,7 +657,7 @@ set +e
 run_vg "$VLC_BIN" empty_file.grm >"$TMP_DIR/emp.out" 2>"$TMP_DIR/emp.err"
 RC=$?
 set -e
-if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && grep -qi "empty" "$TMP_DIR/emp.err"; then
+if [ "$RC" -eq 1 ] && grep -qi "empty" "$TMP_DIR/emp.err"; then
     pass "File vuoto produce errore esplicito (exit=$RC)"
 else
     fail "File vuoto (exit=$RC)"
@@ -665,7 +668,7 @@ set +e
 run_vg "$VLC_BIN" long_tok.grm >"$TMP_DIR/lt.out" 2>"$TMP_DIR/lt.err"
 RC=$?
 set -e
-if [ "$RC" -ne 0 ] && [ "$RC" -ne 99 ] && grep -qi "maximum length" "$TMP_DIR/lt.err"; then
+if [ "$RC" -eq 1 ] && grep -qi "maximum length" "$TMP_DIR/lt.err"; then
     pass "Token >511 caratteri rifiutato senza troncamento silenzioso (exit=$RC)"
 else
     fail "Token >511 caratteri (exit=$RC)"

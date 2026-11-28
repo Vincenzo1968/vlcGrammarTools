@@ -388,6 +388,10 @@ int main(int argc, char **argv)
         if (!MakeLalrHtmlFile(&tables, &lalr, &report, szFileOutput_Html)) {
             exitCode = 1;
         } else if (optMakeCParser) {
+            if (report.converted && tables.strEpilogue && strstr(tables.strEpilogue, "ParseLL1")) {
+                fprintf(stderr,
+                        "Warning: Generated parser defines ParseLALR1(), but the epilogue still references ParseLL1().\n");
+            }
             if (MakeLalrCFile(&tables, &lalr, szFileOutput_C)) {
                 printf("Files '%s' and '%s' generated (LALR(1) mode).\n", szFileOutput_Html, szFileOutput_C);
             } else {

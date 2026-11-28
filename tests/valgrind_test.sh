@@ -41,7 +41,7 @@ run_vg() {
     echo "[TEST] $desc"
     $VG "$BIN" "$@" > /dev/null 2> "$TMP_DIR/vg_out.txt"
     local rc=$?
-    if [ $rc -eq 42 ]; then
+    if [ $rc -ne 0 ] && [ $rc -ne 1 ]; then
         echo "  --> [FAIL] Valgrind detected memory errors or leaks!"
         grep -E "ERROR SUMMARY|definitely lost|indirectly lost|Invalid read|Invalid write|uninitialised" "$TMP_DIR/vg_out.txt"
         FAIL=$((FAIL + 1))
