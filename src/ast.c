@@ -766,7 +766,7 @@ int CheckGrammarSanity(const Tables *pTables)
 		return 0;
 	}
 
-	/* 1. Non-terminali produttivi (generanti): punto fisso bottom-up */
+	/* 1. Productive (generating) non-terminals: bottom-up fixed point */
 	int changed;
 	do {
 		changed = 0;
@@ -797,7 +797,7 @@ int CheckGrammarSanity(const Tables *pTables)
 		}
 	} while (changed);
 
-	/* 2. Non-terminali raggiungibili dallo start symbol: BFS */
+	/* 2. Non-terminals reachable from the start symbol: BFS */
 	int qHead = 0, qTail = 0;
 	isReach[startId] = 1;
 	queue[qTail++] = startId;

@@ -709,7 +709,7 @@ void GetNextToken(Token *pToken, ScannerParams *p)
 			}
 			else if ( c == '*' )
 			{
-				// resta in S11: gestisce correttamente ** / come in /** doc **/
+				// remains in S11: handles correctly ** / as in /** doc **/
 			}
 			else if ( c == '\0' )
 			{
