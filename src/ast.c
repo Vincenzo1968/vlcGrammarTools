@@ -28,6 +28,9 @@
 #include "ast.h"
 #include "strbuf.h"
 
+static int ResizeArray(void **ppBuf, int count, int *pTempCount, size_t elemSize, const char *name);
+static void AddLLTableEntry(Tables *pTables, int ntId, int termCol, int prodId);
+
 void InitTables(Tables *pTables)
 {
 	pTables->startSymbolId = 0;

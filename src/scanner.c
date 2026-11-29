@@ -25,6 +25,8 @@
 #include <string.h>
 #include "scanner.h"
 
+static char* ReadBalancedCodeBlock(ScannerParams *p, int isPrologue, int *pErrLine, int *pErrCol);
+
 int InitScanner(Token *pToken, ScannerParams *pParams)
 {
 	pToken->szValue[0] = '\0';

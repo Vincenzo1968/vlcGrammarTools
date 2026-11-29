@@ -51,6 +51,13 @@
 #include "lalr.h"
 #include "myoptParser.h"
 
+static void EnsureDirExists(const char *dirPath);
+static int FileExists(const char *path);
+static int MakeOutputNames(const char *szFileInput, const char *customBase, char *szOutHtml, size_t htmlCap, char *szOutC, size_t cCap);
+static void PrintHelpInfo(myopt_Parser_t optParser);
+static void PrintLicenseInfo(void);
+static void PrintVersionInfo(void);
+
 static void EnsureDirExists(const char *dirPath)
 {
     struct stat st = {0};

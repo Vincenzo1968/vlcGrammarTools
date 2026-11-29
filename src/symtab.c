@@ -26,6 +26,8 @@
 
 #include "symtab.h"
 
+static int htHash(const char *s);
+
 HashTable* htNewNode(char *Key)
 {
 	HashTable *n = (HashTable*)malloc(sizeof(HashTable));

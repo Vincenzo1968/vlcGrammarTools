@@ -25,6 +25,8 @@
 #include <string.h>
 #include "strbuf.h"
 
+static int StrBufReserve(StrBuf *sb, size_t n);
+
 void StrBufInit(StrBuf *sb)
 {
 	sb->data = NULL;

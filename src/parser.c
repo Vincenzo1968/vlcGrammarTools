@@ -29,6 +29,9 @@
 #include "ast.h"
 #include "strbuf.h"
 
+static int EnsureStackSpace(ParserParams *pp);
+static int EmitProduction(ParserParams *pp, char **pAction);
+
 int InitParser(ParserParams *pp)
 {
 	int x;

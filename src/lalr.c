@@ -28,7 +28,29 @@
 #include <stdint.h>
 #include <string.h>
 
-void InitConversionReport(ConversionReport *pRep) { memset(pRep, 0, sizeof(ConversionReport)); }
+static void FreeLalrActionList(LalrAction *act);
+static int FindItemInState(const LalrState *st, int prodId, int dotPos);
+static void FreeLalrStateItems(LalrState *st);
+static int AddOrMergeItem(LalrState *st, int prodId, int dotPos, const int *la, int numTermPlusDollar);
+static void ComputeSuffixFirst(const Tables *pTables, int prodId, int startIdx, const int *parentLA, int *outLA);
+static int GetStartSymbolId(const Tables *pTables);
+static int ComputeClosure(const Tables *pTables, LalrState *st, int withLookahead);
+static int SameLR0Core(const LalrState *a, const LalrState *b);
+static int AddAction(LalrTables *pLalr, int stateId, int termId, LalrActionType type, int val);
+static int AddNewNonTerminal(Tables *pTables, const char *baseName);
+static int AppendProduction(Tables *pTables, int lhsId, const Symbol *rhs, int rhsCount);
+static void RemoveProductionAt(Tables *pTables, int prodIdx);
+static int EliminateLeftRecursion(Tables *pTables);
+static int SymbolsEqual(Symbol a, Symbol b);
+static int PerformLeftFactoring(Tables *pTables);
+static void ResetLLAnalysisData(Tables *pTables);
+static void WriteHtmlHeader(FILE *fp, const char *pageTitle);
+static void WriteConversionReportSection(FILE *fp, const ConversionReport *pRep);
+
+void InitConversionReport(ConversionReport *pRep)
+{
+	memset(pRep, 0, sizeof(ConversionReport));
+}
 
 static char *SerializeGrammar(const Tables *pTables)
 {
