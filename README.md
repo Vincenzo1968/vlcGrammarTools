@@ -1,5 +1,7 @@
 # vlcGrammarTools
 
+[![Build and Test](https://github.com)](https://github.com)
+
 **vlcGrammarTools** is a command-line utility written in C for analyzing, converting, and generating parsers for **LL(1)** and **LALR(1)** context-free grammars.
 
 ## Features
