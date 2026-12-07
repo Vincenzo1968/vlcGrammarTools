@@ -8,7 +8,7 @@ EXTRA_DIST = \
 	tests/valgrind_test.sh
 
 AM_TESTS_ENVIRONMENT = \
-	VLC_BIN="$(abs_top_builddir)/src/vlcGrammarTools" \
+	VLC_BIN="$(abs_top_builddir)/src/vlcGrammarTools$(EXEEXT)" \
 	GRAMMAR_DIR="$(abs_top_srcdir)/grammar_src"; \
 	export VLC_BIN GRAMMAR_DIR;
 
