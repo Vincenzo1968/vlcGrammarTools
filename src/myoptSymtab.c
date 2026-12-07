@@ -757,7 +757,7 @@ bool myopt_MakeOptionName(char shortName, const char *longName, char *strOptionN
 			strncat(strOptionName, ", --", STR_ERRORS_SIZE + 1);
 		else
 			strncat(strOptionName, "--", STR_ERRORS_SIZE + 1);
-		strncat(strOptionName, longName, MAX_LEN_STR + 1);
+		strncat(strOptionName, longName, sizeof(strOptionName) - strlen(strOptionName) - 1);
 	}	
 	
 	return true;
