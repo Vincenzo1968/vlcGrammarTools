@@ -627,11 +627,16 @@ else
     fail "YYSTYPE come struct"
 fi
 
-if gcc -std=c11 -Wall -Wextra -pedantic -fsanitize=thread -g ll1_ts_lib.c tsan_ll1_test.c -o tsan_ll1_bin && \
-   ./tsan_ll1_bin; then
-    pass "ParseLL1: ThreadSanitizer + rientranza OK"
+if gcc -std=c11 -Wall -Wextra -pedantic -fsanitize=thread -g -pthread ll1_ts_lib.c tsan_ll1_test.c -o tsan_ll1_bin 2>/dev/null; then
+    if ./tsan_ll1_bin; then
+        pass "ParseLL1: ThreadSanitizer + rientranza OK"
+    else
+        fail "ParseLL1: ThreadSanitizer o rientranza fallita"
+    fi
+elif gcc -std=c11 -Wall -Wextra -pedantic -O2 -pthread ll1_ts_lib.c tsan_ll1_test.c -o tsan_ll1_bin && ./tsan_ll1_bin; then
+    pass "ParseLL1: rientranza multithread OK (TSan non disponibile su questa piattaforma)"
 else
-    fail "ParseLL1: ThreadSanitizer o rientranza fallita"
+    fail "ParseLL1: rientranza multithread fallita"
 fi
 
 # ============================================================================
