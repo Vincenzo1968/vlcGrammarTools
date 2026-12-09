@@ -1,5 +1,5 @@
 AC_PREREQ([2.69])
-AC_INIT([vlcGrammarTools],, [vincenzolocicero68@gmail.com])
+AC_INIT([vlcGrammarTools], [1.0.1], [vincenzolocicero68@gmail.com])
 AM_INIT_AUTOMAKE([foreign -Wall -Werror])
 
 AC_CONFIG_SRCDIR([src/main.c])
