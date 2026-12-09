@@ -1,6 +1,11 @@
 # vlcGrammarTools
 
-[![Build and Test](https://github.com)](https://github.com)](https://github.com)
+[![Build and Test](https://github.com/Vincenzo1968/vlcGrammarTools/actions/workflows/ci.yml/badge.svg)](https://github.com/Vincenzo1968/vlcGrammarTools/actions/workflows/ci.yml)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://gnu.org)
+[![Language: C](https://img.shields.io/badge/Language-C-00599C.svg?logo=c&logoColor=white)](https://wikipedia.org)
+[![Grammars: LL(1) | LALR(1)](https://img.shields.io/badge/Grammars-LL(1)%20%7C%20LALR(1)-purple.svg)](#features)
+[![Memory Safe: Valgrind | ASan](https://img.shields.io/badge/Memory%20Safe-Valgrind%20%7C%20ASan-brightgreen.svg)](#running-the-test-suite-valgrind-threadsanitizer-asan--ubsan)
+[![Release](https://img.shields.io/github/v/release/Vincenzo1968/vlcGrammarTools?color=brightgreen)](https://github.com/Vincenzo1968/vlcGrammarTools/releases)
 
 **vlcGrammarTools** is a command-line utility written in C for analyzing, converting, and generating parsers for **LL(1)** and **LALR(1)** context-free grammars.
 
