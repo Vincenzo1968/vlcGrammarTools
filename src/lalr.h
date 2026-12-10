@@ -3,7 +3,7 @@
 
    Author: Vincenzo Lo Cicero.
    e-mail: vincenzolocicero68@gmail.com
-         
+
    This file is part of vlcGrammarTools.
 
    vlcGrammarTools is free software: you can redistribute it and/or modify
@@ -26,70 +26,77 @@
 #include "ast.h"
 
 /* --- ACTIONS IN THE LALR(1) TABLE --- */
-typedef enum {
-    ACT_ERROR = 0,
-    ACT_SHIFT,
-    ACT_REDUCE,
-    ACT_ACCEPT
+typedef enum
+{
+	ACT_ERROR = 0,
+	ACT_SHIFT,
+	ACT_REDUCE,
+	ACT_ACCEPT
 } LalrActionType;
 
-typedef struct tagLalrAction {
-    LalrActionType type;
-    int value; /* Status number (for SHIFT) or production ID (for REDUCE) */
-    struct tagLalrAction *next; /* List for detecting S/R or R/R conflicts */
+typedef struct tagLalrAction
+{
+	LalrActionType type;
+	int value;					/* Status number (for SHIFT) or production ID (for REDUCE) */
+	struct tagLalrAction *next; /* List for detecting S/R or R/R conflicts */
 } LalrAction;
 
 /* --- ITEM LR(1) / LALR(1): [A -> alpha . beta, lookaheads] --- */
-typedef struct {
-    int prodId;       /* Index in pTables->aProds (-1 for S' -> start) */
-    int dotPos;       /* Position of the dot (from 1 to count) */
-    int *lookaheads;  /* Boolean array of size countTerminals + 1 ($ = countTerminals) */
+typedef struct
+{
+	int prodId;		 /* Index in pTables->aProds (-1 for S' -> start) */
+	int dotPos;		 /* Position of the dot (from 1 to count) */
+	int *lookaheads; /* Boolean array of size countTerminals + 1 ($ = countTerminals) */
 } LalrItem;
 
 /* --- STATUS OF THE LALR(1) AUTOMATON --- */
-typedef struct {
-    int id;
-    int numItems;
-    int capItems;
-    LalrItem *items;
-    int *transitions; /* Size: countNonTerminals + countTerminals (-1 = none) */
+typedef struct
+{
+	int id;
+	int numItems;
+	int capItems;
+	LalrItem *items;
+	int *transitions; /* Size: countNonTerminals + countTerminals (-1 = none) */
 } LalrState;
 
 /* --- CONVERSION STEP LOG (for HTML report) --- */
-typedef struct tagConversionStep {
-    char title[256];
-    char description[512];
-    char *grammarSnapshot; /* Formatted grammar text in this step */
-    struct tagConversionStep *next;
+typedef struct tagConversionStep
+{
+	char title[256];
+	char description[512];
+	char *grammarSnapshot; /* Formatted grammar text in this step */
+	struct tagConversionStep *next;
 } ConversionStep;
 
-typedef struct {
-    int converted;          /* 1 if a conversion has been carried out */
-    int success;            /* 1 if the conversion produced a valid grammar */
-    char sourceType[32];    /* "LL(1)" or "LALR(1)" */
-    char targetType[32];    /* "LALR(1)" or "LL(1)" */
-    ConversionStep *steps;
+typedef struct
+{
+	int converted;		 /* 1 if a conversion has been carried out */
+	int success;		 /* 1 if the conversion produced a valid grammar */
+	char sourceType[32]; /* "LL(1)" or "LALR(1)" */
+	char targetType[32]; /* "LALR(1)" or "LL(1)" */
+	ConversionStep *steps;
 } ConversionReport;
 
 /* --- TABLES AND LALR(1) PARSER --- */
-typedef struct {
-    int numStates;
-    int capStates;
-    LalrState *states;
+typedef struct
+{
+	int numStates;
+	int capStates;
+	LalrState *states;
 
-    /* ACTION[numStates][countTerminals + 1] matrix */
-    LalrAction ***actionTable;
-    /* GOTO Matrix[numStates][countNonTerminals] */
-    int **gotoTable;
+	/* ACTION[numStates][countTerminals + 1] matrix */
+	LalrAction ***actionTable;
+	/* GOTO Matrix[numStates][countNonTerminals] */
+	int **gotoTable;
 
-    int numConflicts;
-    int isLALR1;
+	int numConflicts;
+	int isLALR1;
 } LalrTables;
 
 /* LALR(1) Main API */
 void InitLalrTables(LalrTables *pLalr);
 void FreeLalrTables(LalrTables *pLalr, const Tables *pTables);
-int  BuildLALR1(Tables *pTables, LalrTables *pLalr);
+int BuildLALR1(Tables *pTables, LalrTables *pLalr);
 
 /* Conversion report */
 void InitConversionReport(ConversionReport *pRep);

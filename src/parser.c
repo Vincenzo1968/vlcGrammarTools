@@ -36,7 +36,7 @@ int InitParser(ParserParams *pp)
 {
 	int x;
 
-	if ( !InitScanner(&(pp->myToken), &(pp->sp)) )
+	if (!InitScanner(&(pp->myToken), &(pp->sp)))
 		return 0;
 
 	pp->numErrors = 0;
@@ -45,7 +45,7 @@ int InitParser(ParserParams *pp)
 
 	pp->stackCap = 512;
 	pp->stack = (int *)malloc(sizeof(int) * (size_t)pp->stackCap);
-	if ( !pp->stack )
+	if (!pp->stack)
 	{
 		fprintf(stderr, "Insufficient memory to allocate parser stack!\n");
 		return 0;
@@ -53,7 +53,7 @@ int InitParser(ParserParams *pp)
 	pp->top = -1;
 
 	pp->pHT = (HashTable **)malloc(sizeof(HashTable *) * HT_SIZE);
-	if ( !pp->pHT )
+	if (!pp->pHT)
 	{
 		free(pp->stack);
 		pp->stack = NULL;
@@ -61,7 +61,7 @@ int InitParser(ParserParams *pp)
 		fprintf(stderr, "Insufficient memory to allocate HashTable!\n");
 		return 0;
 	}
-	for ( x = 0; x < HT_SIZE; x++ )
+	for (x = 0; x < HT_SIZE; x++)
 		pp->pHT[x] = NULL;
 
 	return 1;
@@ -77,9 +77,9 @@ void FreeParser(ParserParams *pp)
 	pp->stack = NULL;
 	pp->stackCap = 0;
 
-	if ( pp->pHT )
+	if (pp->pHT)
 	{
-		for ( x = 0; x < HT_SIZE; x++ )
+		for (x = 0; x < HT_SIZE; x++)
 			htFree(pp->pHT[x]);
 		free(pp->pHT);
 		pp->pHT = NULL;
@@ -88,13 +88,13 @@ void FreeParser(ParserParams *pp)
 
 static int EnsureStackSpace(ParserParams *pp)
 {
-	if ( pp->top + 1 < pp->stackCap )
+	if (pp->top + 1 < pp->stackCap)
 		return 1;
-	if ( pp->stackCap > INT32_MAX / 2 )
+	if (pp->stackCap > INT32_MAX / 2)
 		return 0;
 	int newCap = pp->stackCap * 2;
 	int *tmp = (int *)realloc(pp->stack, sizeof(int) * (size_t)newCap);
-	if ( !tmp )
+	if (!tmp)
 	{
 		fprintf(stderr, "Insufficient memory to grow parser symbol stack!\n");
 		return 0;
@@ -113,10 +113,10 @@ static char *BuildCanonicalProdKey(const ParserParams *pp)
 	snprintf(tok, sizeof(tok), "N%d", pp->stack[0] - 10000);
 	StrBufAppend(&key, tok);
 
-	for ( int x = 1; x <= pp->top; x++ )
+	for (int x = 1; x <= pp->top; x++)
 	{
 		int id = pp->stack[x];
-		if ( id >= 10000 )
+		if (id >= 10000)
 			snprintf(tok, sizeof(tok), ":N%d", id - 10000);
 		else
 			snprintf(tok, sizeof(tok), ":T%d", id);
@@ -133,12 +133,12 @@ static char *BuildReadableProd(const ParserParams *pp)
 	StrBufAppend(&str, pp->pTables->aNonTerminals[pp->stack[0] - 10000].strLexeme);
 	StrBufAppend(&str, " -> ");
 
-	for ( int x = 1; x <= pp->top; x++ )
+	for (int x = 1; x <= pp->top; x++)
 	{
 		int id = pp->stack[x];
 		const char *lex = (id >= 10000)
-			? pp->pTables->aNonTerminals[id - 10000].strLexeme
-			: pp->pTables->aTerminals[id].strLexeme;
+							  ? pp->pTables->aNonTerminals[id - 10000].strLexeme
+							  : pp->pTables->aTerminals[id].strLexeme;
 		StrBufAppend(&str, lex);
 		StrBufAppend(&str, " ");
 	}
@@ -149,20 +149,20 @@ int FindOrInsertSymbol(char *lexeme, int type, ParserParams *pp)
 {
 	int x;
 
-	if ( type == T_TERMINAL )
+	if (type == T_TERMINAL)
 	{
 		x = 0;
-		while ( x < pp->pTables->countTerminals )
+		while (x < pp->pTables->countTerminals)
 		{
-			if ( strcmp(lexeme, pp->pTables->aTerminals[x].strLexeme) == 0 )
+			if (strcmp(lexeme, pp->pTables->aTerminals[x].strLexeme) == 0)
 				return x;
 			x++;
 		}
-		if ( x >= pp->pTables->countTempTerminals )
+		if (x >= pp->pTables->countTempTerminals)
 		{
 			int newCap = pp->pTables->countTempTerminals + 21;
 			Symbol *tmp = (Symbol *)realloc(pp->pTables->aTerminals, sizeof(Symbol) * (size_t)newCap);
-			if ( !tmp )
+			if (!tmp)
 			{
 				fprintf(stderr, "Insufficient memory to reallocate the terminals array!\n");
 				return -1;
@@ -176,7 +176,7 @@ int FindOrInsertSymbol(char *lexeme, int type, ParserParams *pp)
 		pp->pTables->aTerminals[x].pFirstSet = NULL;
 		pp->pTables->aTerminals[x].pFollowSet = NULL;
 		pp->pTables->aTerminals[x].strLexeme = (char *)malloc(strlen(lexeme) + 1);
-		if ( pp->pTables->aTerminals[x].strLexeme != NULL )
+		if (pp->pTables->aTerminals[x].strLexeme != NULL)
 			strcpy(pp->pTables->aTerminals[x].strLexeme, lexeme);
 		else
 		{
@@ -189,17 +189,17 @@ int FindOrInsertSymbol(char *lexeme, int type, ParserParams *pp)
 	else
 	{
 		x = 0;
-		while ( x < pp->pTables->countNonTerminals )
+		while (x < pp->pTables->countNonTerminals)
 		{
-			if ( strcmp(lexeme, pp->pTables->aNonTerminals[x].strLexeme) == 0 )
+			if (strcmp(lexeme, pp->pTables->aNonTerminals[x].strLexeme) == 0)
 				return x;
 			x++;
 		}
-		if ( x >= pp->pTables->countTempNonTerminals )
+		if (x >= pp->pTables->countTempNonTerminals)
 		{
 			int newCap = pp->pTables->countTempNonTerminals + 21;
 			Symbol *tmp = (Symbol *)realloc(pp->pTables->aNonTerminals, sizeof(Symbol) * (size_t)newCap);
-			if ( !tmp )
+			if (!tmp)
 			{
 				fprintf(stderr, "Insufficient memory to reallocate non-terminal arrays!\n");
 				return -1;
@@ -213,7 +213,7 @@ int FindOrInsertSymbol(char *lexeme, int type, ParserParams *pp)
 		pp->pTables->aNonTerminals[x].pFirstSet = NULL;
 		pp->pTables->aNonTerminals[x].pFollowSet = NULL;
 		pp->pTables->aNonTerminals[x].strLexeme = (char *)malloc(strlen(lexeme) + 1);
-		if ( pp->pTables->aNonTerminals[x].strLexeme != NULL )
+		if (pp->pTables->aNonTerminals[x].strLexeme != NULL)
 			strcpy(pp->pTables->aNonTerminals[x].strLexeme, lexeme);
 		else
 		{
@@ -232,10 +232,10 @@ void Panic(ParserParams *pp)
 	pp->numErrors++;
 	pp->top = -1;
 
-	while ( pp->myToken.Type != T_SEMICOLON && pp->myToken.Type != T_EOF )
+	while (pp->myToken.Type != T_SEMICOLON && pp->myToken.Type != T_EOF)
 		GetNextToken(&(pp->myToken), &(pp->sp));
 
-	if ( pp->myToken.Type == T_SEMICOLON )
+	if (pp->myToken.Type == T_SEMICOLON)
 		GetNextToken(&(pp->myToken), &(pp->sp));
 }
 
@@ -245,10 +245,10 @@ int Parse(char *szFileName, Tables *pTables)
 	ParserParams myParserParams;
 	memset(&myParserParams, 0, sizeof(ParserParams));
 
-	if ( !InitParser(&myParserParams) )
+	if (!InitParser(&myParserParams))
 		return 0;
 
-	if ( !ReadFile(szFileName, &(myParserParams.sp)) )
+	if (!ReadFile(szFileName, &(myParserParams.sp)))
 	{
 		free(myParserParams.myToken.strAction);
 		myParserParams.myToken.strAction = NULL;
@@ -259,45 +259,45 @@ int Parse(char *szFileName, Tables *pTables)
 	GetNextToken(&(myParserParams.myToken), &(myParserParams.sp));
 	myParserParams.pTables = pTables;
 
-	if ( myParserParams.myToken.Type == T_PROLOGUE )
+	if (myParserParams.myToken.Type == T_PROLOGUE)
 	{
-		if ( !pTables->bIgnoreActions && myParserParams.myToken.strAction )
+		if (!pTables->bIgnoreActions && myParserParams.myToken.strAction)
 			pTables->strPrologue = strdup(myParserParams.myToken.strAction);
 		GetNextToken(&(myParserParams.myToken), &(myParserParams.sp));
 	}
-	if ( myParserParams.myToken.Type == T_PERCENT_PERCENT )
+	if (myParserParams.myToken.Type == T_PERCENT_PERCENT)
 		GetNextToken(&(myParserParams.myToken), &(myParserParams.sp));
 
-	while ( myParserParams.myToken.Type != T_EOF )
+	while (myParserParams.myToken.Type != T_EOF)
 	{
-		if ( myParserParams.myToken.Type == T_PERCENT_PERCENT )
+		if (myParserParams.myToken.Type == T_PERCENT_PERCENT)
 		{
-			if ( !pTables->bIgnoreActions )
+			if (!pTables->bIgnoreActions)
 				pTables->strEpilogue = strdup(myParserParams.sp.szInput + myParserParams.sp.pos);
 			break;
 		}
 		ret = prods_list(&myParserParams);
-		if ( !ret )
+		if (!ret)
 			Panic(&myParserParams);
 	}
 
-	if ( !myParserParams.numErrors && pTables->countProds > 0 )
+	if (!myParserParams.numErrors && pTables->countProds > 0)
 	{
-		for ( int nt = 0; nt < pTables->countNonTerminals; nt++ )
+		for (int nt = 0; nt < pTables->countNonTerminals; nt++)
 		{
 			int defined = 0;
-			for ( int pr = 0; pr < pTables->countProds; pr++ )
+			for (int pr = 0; pr < pTables->countProds; pr++)
 			{
-				if ( pTables->aProds[pr].aSymbols[0].id == nt )
+				if (pTables->aProds[pr].aSymbols[0].id == nt)
 				{
 					defined = 1;
 					break;
 				}
 			}
-			if ( !defined )
+			if (!defined)
 			{
 				fprintf(stderr, "Error: Non-terminal '%s' is used in RHS but never defined.\n",
-				        pTables->aNonTerminals[nt].strLexeme);
+						pTables->aNonTerminals[nt].strLexeme);
 				myParserParams.numErrors++;
 			}
 		}
@@ -305,7 +305,7 @@ int Parse(char *szFileName, Tables *pTables)
 
 	ret = myParserParams.numErrors ? 0 : 1;
 
-	if ( myParserParams.numErrors || myParserParams.numWarnings )
+	if (myParserParams.numErrors || myParserParams.numWarnings)
 		fprintf(stderr, "Errors: %d\nWarnings: %d\n", myParserParams.numErrors, myParserParams.numWarnings);
 
 	free(myParserParams.myToken.strAction);
@@ -317,11 +317,11 @@ int Parse(char *szFileName, Tables *pTables)
 
 int match(TokenTypeEnum ExpectedToken, ParserParams *pp)
 {
-	if ( pp->myToken.Type == ExpectedToken )
+	if (pp->myToken.Type == ExpectedToken)
 	{
-		if ( pp->myToken.Type == T_TERMINAL )
+		if (pp->myToken.Type == T_TERMINAL)
 			FindOrInsertSymbol(pp->myToken.szValue, T_TERMINAL, pp);
-		else if ( pp->myToken.Type == T_NONTERMINAL )
+		else if (pp->myToken.Type == T_NONTERMINAL)
 			FindOrInsertSymbol(pp->myToken.szValue, T_NONTERMINAL, pp);
 
 		GetNextToken(&(pp->myToken), &(pp->sp));
@@ -333,18 +333,18 @@ int match(TokenTypeEnum ExpectedToken, ParserParams *pp)
 
 int prods_list(ParserParams *pp)
 {
-	if ( pp->myToken.Type != T_NONTERMINAL )
+	if (pp->myToken.Type != T_NONTERMINAL)
 	{
 		fprintf(stderr, "Syntax error (Line %d Column %d): expected non-terminal on LHS of rule, found '%s'.\n",
-		        pp->myToken.line,
-		        pp->myToken.column,
-		        pp->myToken.szValue);
+				pp->myToken.line,
+				pp->myToken.column,
+				pp->myToken.szValue);
 		return 0;
 	}
 
-	while ( pp->myToken.Type == T_NONTERMINAL )
+	while (pp->myToken.Type == T_NONTERMINAL)
 	{
-		if ( !prod(pp) )
+		if (!prod(pp))
 			return 0;
 	}
 
@@ -355,38 +355,38 @@ int prod(ParserParams *pp)
 {
 	int id;
 
-	if ( !pp->numErrors )
+	if (!pp->numErrors)
 	{
-		if ( pp->myToken.Type == T_NONTERMINAL )
+		if (pp->myToken.Type == T_NONTERMINAL)
 		{
 			id = FindOrInsertSymbol(pp->myToken.szValue, T_NONTERMINAL, pp);
-			if ( id < 0 || !EnsureStackSpace(pp) )
+			if (id < 0 || !EnsureStackSpace(pp))
 			{
 				fprintf(stderr, "Line %d Column %d: Production error on LHS '%s'.\n",
-				        pp->myToken.line, pp->myToken.column, pp->myToken.szValue);
+						pp->myToken.line, pp->myToken.column, pp->myToken.szValue);
 				return 0;
 			}
 			pp->stack[++pp->top] = id + 10000;
 		}
 	}
 
-	if ( !match(T_NONTERMINAL, pp) )
+	if (!match(T_NONTERMINAL, pp))
 	{
 		fprintf(stderr, "Line %d Column %d: Production error. Non-terminal symbol expected.\n",
-		        pp->myToken.line,
-		        pp->myToken.column);
+				pp->myToken.line,
+				pp->myToken.column);
 		return 0;
 	}
 
-	if ( !match(T_COLON, pp) )
+	if (!match(T_COLON, pp))
 	{
 		fprintf(stderr, "Line %d Column %d: Production error. Expected ':'.\n",
-		        pp->myToken.line,
-		        pp->myToken.column);
+				pp->myToken.line,
+				pp->myToken.column);
 		return 0;
 	}
 
-	if ( !rhs(pp) )
+	if (!rhs(pp))
 		return 0;
 
 	return 1;
@@ -395,24 +395,24 @@ int prod(ParserParams *pp)
 static int EmitProduction(ParserParams *pp, char **pAction)
 {
 	char *key = BuildCanonicalProdKey(pp);
-	if ( !key )
+	if (!key)
 	{
 		fprintf(stderr, "Insufficient memory building production key.\n");
 		return 0;
 	}
 
 	int f = htFind(pp->pHT, key);
-	if ( f == -1 )
+	if (f == -1)
 	{
 		htInsert(pp->pHT, key);
 		free(key);
 
 		int x = pp->pTables->countProds;
-		if ( x >= pp->pTables->countTempProds )
+		if (x >= pp->pTables->countTempProds)
 		{
 			int newCap = pp->pTables->countTempProds + 21;
 			ArrayProduction *tmp = (ArrayProduction *)realloc(pp->pTables->aProds, sizeof(ArrayProduction) * (size_t)newCap);
-			if ( !tmp )
+			if (!tmp)
 			{
 				fprintf(stderr, "Insufficient memory to reallocate productions array!\n");
 				return 0;
@@ -422,17 +422,17 @@ static int EmitProduction(ParserParams *pp, char **pAction)
 		}
 		pp->pTables->aProds[x].count = pp->top + 1;
 		pp->pTables->aProds[x].aSymbols = (Symbol *)malloc(sizeof(Symbol) * (size_t)(pp->top + 1));
-		if ( !pp->pTables->aProds[x].aSymbols )
+		if (!pp->pTables->aProds[x].aSymbols)
 		{
 			fprintf(stderr, "Insufficient memory for production array.\n");
 			return 0;
 		}
-		while ( pp->top > 0 )
+		while (pp->top > 0)
 		{
 			int sym = pp->stack[pp->top];
 			pp->pTables->aProds[x].aSymbols[pp->top] = (sym >= 10000)
-				? pp->pTables->aNonTerminals[sym - 10000]
-				: pp->pTables->aTerminals[sym];
+														   ? pp->pTables->aNonTerminals[sym - 10000]
+														   : pp->pTables->aTerminals[sym];
 			pp->top--;
 		}
 		pp->pTables->aProds[x].aSymbols[0] = pp->pTables->aNonTerminals[pp->stack[0] - 10000];
@@ -454,37 +454,37 @@ static int EmitProduction(ParserParams *pp, char **pAction)
 
 int rhs(ParserParams *pp)
 {
-	if ( !symbols_list(pp) )
+	if (!symbols_list(pp))
 		return 0;
 
-	while ( pp->myToken.Type == T_VERTBAR || pp->myToken.Type == T_ACTION )
+	while (pp->myToken.Type == T_VERTBAR || pp->myToken.Type == T_ACTION)
 	{
 		char *pendingAction = NULL;
-		if ( pp->myToken.Type == T_ACTION )
+		if (pp->myToken.Type == T_ACTION)
 		{
-			if ( !pp->pTables->bIgnoreActions && pp->myToken.strAction )
+			if (!pp->pTables->bIgnoreActions && pp->myToken.strAction)
 				pendingAction = strdup(pp->myToken.strAction);
 			GetNextToken(&(pp->myToken), &(pp->sp));
-			if ( pp->myToken.Type != T_VERTBAR && pp->myToken.Type != T_SEMICOLON )
+			if (pp->myToken.Type != T_VERTBAR && pp->myToken.Type != T_SEMICOLON)
 			{
 				fprintf(stderr, "Line %d Column %d: Expected '|' or ';' after action.\n",
-				        pp->myToken.line, pp->myToken.column);
+						pp->myToken.line, pp->myToken.column);
 				free(pendingAction);
 				return 0;
 			}
 		}
-		if ( pp->myToken.Type == T_SEMICOLON )
+		if (pp->myToken.Type == T_SEMICOLON)
 		{
-			if ( pendingAction )
+			if (pendingAction)
 			{
 				free(pp->myToken.strAction);
 				pp->myToken.strAction = pendingAction;
 			}
 			break;
 		}
-		if ( !pp->numErrors )
+		if (!pp->numErrors)
 		{
-			if ( !EmitProduction(pp, &pendingAction) )
+			if (!EmitProduction(pp, &pendingAction))
 			{
 				free(pendingAction);
 				return 0;
@@ -498,21 +498,21 @@ int rhs(ParserParams *pp)
 
 		GetNextToken(&(pp->myToken), &(pp->sp));
 
-		if ( !symbols_list(pp) )
+		if (!symbols_list(pp))
 			return 0;
 	}
 
-	if ( pp->myToken.Type == T_SEMICOLON )
+	if (pp->myToken.Type == T_SEMICOLON)
 	{
-		if ( !pp->numErrors )
+		if (!pp->numErrors)
 		{
 			char *act = NULL;
-			if ( !pp->pTables->bIgnoreActions && pp->myToken.strAction )
+			if (!pp->pTables->bIgnoreActions && pp->myToken.strAction)
 			{
 				act = pp->myToken.strAction;
 				pp->myToken.strAction = NULL;
 			}
-			if ( !EmitProduction(pp, &act) )
+			if (!EmitProduction(pp, &act))
 			{
 				free(act);
 				return 0;
@@ -522,11 +522,11 @@ int rhs(ParserParams *pp)
 		}
 	}
 
-	if ( !match(T_SEMICOLON, pp) )
+	if (!match(T_SEMICOLON, pp))
 	{
 		fprintf(stderr, "Line %d Column %d: RHS error. Expected ';'.\n",
-		        pp->myToken.line,
-		        pp->myToken.column);
+				pp->myToken.line,
+				pp->myToken.column);
 		return 0;
 	}
 
@@ -537,15 +537,15 @@ int symbols_list(ParserParams *pp)
 {
 	int id;
 
-	while ( pp->myToken.Type == T_TERMINAL || pp->myToken.Type == T_NONTERMINAL )
+	while (pp->myToken.Type == T_TERMINAL || pp->myToken.Type == T_NONTERMINAL)
 	{
-		if ( pp->myToken.Type == T_TERMINAL )
+		if (pp->myToken.Type == T_TERMINAL)
 		{
 			id = FindOrInsertSymbol(pp->myToken.szValue, T_TERMINAL, pp);
-			if ( id < 0 || !EnsureStackSpace(pp) )
+			if (id < 0 || !EnsureStackSpace(pp))
 			{
 				fprintf(stderr, "Line %d Column %d: Failed to record terminal '%s'.\n",
-				        pp->myToken.line, pp->myToken.column, pp->myToken.szValue);
+						pp->myToken.line, pp->myToken.column, pp->myToken.szValue);
 				return 0;
 			}
 			pp->stack[++pp->top] = id;
@@ -553,17 +553,17 @@ int symbols_list(ParserParams *pp)
 		else
 		{
 			id = FindOrInsertSymbol(pp->myToken.szValue, T_NONTERMINAL, pp);
-			if ( id < 0 || !EnsureStackSpace(pp) )
+			if (id < 0 || !EnsureStackSpace(pp))
 			{
 				fprintf(stderr, "Line %d Column %d: Failed to record non-terminal '%s'.\n",
-				        pp->myToken.line, pp->myToken.column, pp->myToken.szValue);
+						pp->myToken.line, pp->myToken.column, pp->myToken.szValue);
 				return 0;
 			}
 			pp->stack[++pp->top] = id + 10000;
 		}
 
 		GetNextToken(&(pp->myToken), &(pp->sp));
-		if ( pp->myToken.Type == T_SCAN_ERROR || pp->myToken.Type == T_UNKNOWN )
+		if (pp->myToken.Type == T_SCAN_ERROR || pp->myToken.Type == T_UNKNOWN)
 			pp->numErrors++;
 	}
 

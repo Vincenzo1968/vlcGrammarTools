@@ -3,10 +3,10 @@
 
    Author: Vincenzo Lo Cicero.
    e-mail: vincenzolocicero68@gmail.com
-      
+
    Special thanks to Francesco Baro <e-mail: francesco.baro@libero.it >
    for code review and bug fixing.
-   
+
    This file is part of myoptParserLib.
 
    myoptParserLib is free software: you can redistribute it and/or modify
@@ -30,15 +30,14 @@
 
 int myopt_LookupLongPrefix(myopt_Parser_t parser, const char *longName);
 
-
 uint32_t myopt_MakeArgumentOptionHelp(myopt_Parser_t parser, uint32_t index, const char *strOptionName, char *strHelp);
 void myopt_MakeUsageString(myopt_Parser_t parser);
 
 void myopt_NormalizeStringTypes(char *strTypes);
 bool myopt_CheckTypesString(myopt_Parser_t parser, const char *strOptionName, const char *strTypes);
 
-myopt_ArgsList* myopt_ArgsListNewNode(myopt_ArgsList *Elem);
-myopt_ArgsList* myopt_ArgsListAppend(myopt_ArgsList *Elem, myopt_ArgsList *first);
+myopt_ArgsList *myopt_ArgsListNewNode(myopt_ArgsList *Elem);
+myopt_ArgsList *myopt_ArgsListAppend(myopt_ArgsList *Elem, myopt_ArgsList *first);
 void myopt_ArgsListFree(myopt_ArgsList *first);
 
 #endif /* __MY_OPT_SYMTAB_H */

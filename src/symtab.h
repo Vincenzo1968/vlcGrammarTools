@@ -3,7 +3,7 @@
 
    Author: Vincenzo Lo Cicero.
    e-mail: vincenzolocicero68@gmail.com
-         
+
    This file is part of vlcGrammarTools.
 
    vlcGrammarTools is free software: you can redistribute it and/or modify
@@ -38,9 +38,9 @@ typedef struct tagHashTable
 	struct tagHashTable *next;
 } HashTable;
 
-HashTable* htNewNode(char *Key);
+HashTable *htNewNode(char *Key);
 int htFind(HashTable **pHashTable, char *Key);
 void htInsert(HashTable **pHashTable, char *Key);
-void htFree(HashTable* first);
+void htFree(HashTable *first);
 
 #endif // SYMTAB_H

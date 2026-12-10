@@ -3,7 +3,7 @@
 
    Author: Vincenzo Lo Cicero.
    e-mail: vincenzolocicero68@gmail.com
-         
+
    This file is part of vlcGrammarTools.
 
    vlcGrammarTools is free software: you can redistribute it and/or modify
@@ -37,7 +37,7 @@ void InitTables(Tables *pTables)
 	pTables->strPrologue = NULL;
 	pTables->strEpilogue = NULL;
 	pTables->bIgnoreActions = 0;
-	
+
 	pTables->aNonTerminals = NULL;
 	pTables->aTerminals = NULL;
 	pTables->aProds = NULL;
@@ -56,14 +56,27 @@ void InitTables(Tables *pTables)
 
 void PrintHtmlEscaped(FILE *fp, const char *s)
 {
-	if (!s) return;
-	for (const char *p = s; *p != '\0'; p++) {
-		switch (*p) {
-			case '&': fputs("&amp;", fp); break;
-			case '<': fputs("&lt;", fp); break;
-			case '>': fputs("&gt;", fp); break;
-			case '"': fputs("&quot;", fp); break;
-			default:  fputc(*p, fp); break;
+	if (!s)
+		return;
+	for (const char *p = s; *p != '\0'; p++)
+	{
+		switch (*p)
+		{
+		case '&':
+			fputs("&amp;", fp);
+			break;
+		case '<':
+			fputs("&lt;", fp);
+			break;
+		case '>':
+			fputs("&gt;", fp);
+			break;
+		case '"':
+			fputs("&quot;", fp);
+			break;
+		default:
+			fputc(*p, fp);
+			break;
 		}
 	}
 }
@@ -72,9 +85,10 @@ int IsValidCIdent(const char *s)
 {
 	if (!s || !((*s >= 'A' && *s <= 'Z') || (*s >= 'a' && *s <= 'z') || *s == '_'))
 		return 0;
-	for (const char *p = s + 1; *p != '\0'; p++) {
+	for (const char *p = s + 1; *p != '\0'; p++)
+	{
 		if (!((*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') ||
-		      (*p >= '0' && *p <= '9') || *p == '_'))
+			  (*p >= '0' && *p <= '9') || *p == '_'))
 			return 0;
 	}
 	return 1;
@@ -82,15 +96,22 @@ int IsValidCIdent(const char *s)
 
 void PrintCSanitizedComment(FILE *fp, const char *s)
 {
-	if (!s) return;
-	for (const char *p = s; *p != '\0'; p++) {
+	if (!s)
+		return;
+	for (const char *p = s; *p != '\0'; p++)
+	{
 		unsigned char c = (unsigned char)*p;
-		if (c == '*' && *(p + 1) == '/') {
+		if (c == '*' && *(p + 1) == '/')
+		{
 			fputs("* /", fp);
 			p++;
-		} else if (c < 0x20 || c == 0x7f) {
+		}
+		else if (c < 0x20 || c == 0x7f)
+		{
 			fprintf(fp, "\\x%02x", c);
-		} else {
+		}
+		else
+		{
 			fputc(c, fp);
 		}
 	}
@@ -101,7 +122,7 @@ void PrintCSanitizedComment(FILE *fp, const char *s)
 void FreeProblemList(ProblemList *first)
 {
 	ProblemList *n1 = first, *n2;
-	while ( n1 != NULL )
+	while (n1 != NULL)
 	{
 		n2 = n1->next;
 		free(n1);
@@ -109,13 +130,13 @@ void FreeProblemList(ProblemList *first)
 	}
 }
 
-ProblemList* NewNodeProblemList(ProblemList *Elem)
+ProblemList *NewNodeProblemList(ProblemList *Elem)
 {
 	ProblemList *n;
 
 	n = (ProblemList *)malloc(sizeof(ProblemList));
 
-	if( n == NULL )
+	if (n == NULL)
 		return NULL;
 
 	n->idNonTerminal = Elem->idNonTerminal;
@@ -125,22 +146,22 @@ ProblemList* NewNodeProblemList(ProblemList *Elem)
 	return n;
 }
 
-ProblemList* AppendProblemList(ProblemList *Elem, ProblemList *first)
+ProblemList *AppendProblemList(ProblemList *Elem, ProblemList *first)
 {
 	ProblemList *n = first, *nuovo;
 
 	// empty chain
-	if ( first == NULL )
+	if (first == NULL)
 		return NewNodeProblemList(Elem);
 
 	n = first;
-	while( n->next != NULL )
+	while (n->next != NULL)
 	{
 		n = n->next;
 	}
 
 	nuovo = NewNodeProblemList(Elem);
-	
+
 	n->next = nuovo;
 
 	return first;
@@ -153,7 +174,7 @@ ProblemList* AppendProblemList(ProblemList *Elem, ProblemList *first)
 void FreeTerminalList(TerminalList *first)
 {
 	TerminalList *n1 = first, *n2;
-	while ( n1 != NULL )
+	while (n1 != NULL)
 	{
 		n2 = n1->next;
 		free(n1);
@@ -161,13 +182,13 @@ void FreeTerminalList(TerminalList *first)
 	}
 }
 
-TerminalList* NewNodeTerminalList(TerminalList *Elem)
+TerminalList *NewNodeTerminalList(TerminalList *Elem)
 {
 	TerminalList *n;
 
 	n = (TerminalList *)malloc(sizeof(TerminalList));
 
-	if( n == NULL )
+	if (n == NULL)
 		return NULL;
 
 	n->idSymbol = Elem->idSymbol;
@@ -176,25 +197,25 @@ TerminalList* NewNodeTerminalList(TerminalList *Elem)
 	return n;
 }
 
-TerminalList* AppendTerminalList(TerminalList *Elem, TerminalList *first, int bNonEmpty)
+TerminalList *AppendTerminalList(TerminalList *Elem, TerminalList *first, int bNonEmpty)
 {
 	TerminalList *n = first, *nuovo;
 
-	if ( bNonEmpty && Elem->idSymbol == T_EMPTY )
+	if (bNonEmpty && Elem->idSymbol == T_EMPTY)
 		return n;
 
 	// empty chain
-	if ( first == NULL )
+	if (first == NULL)
 		return NewNodeTerminalList(Elem);
 
 	n = first;
-	while( n->next != NULL )
+	while (n->next != NULL)
 	{
 		n = n->next;
 	}
 
 	nuovo = NewNodeTerminalList(Elem);
-	
+
 	n->next = nuovo;
 
 	return first;
@@ -207,7 +228,7 @@ TerminalList* AppendTerminalList(TerminalList *Elem, TerminalList *first, int bN
 void FreeProdsList(ProdsList *first)
 {
 	ProdsList *n1 = first, *n2;
-	while ( n1 != NULL )
+	while (n1 != NULL)
 	{
 		n2 = n1->next;
 		free(n1);
@@ -215,13 +236,13 @@ void FreeProdsList(ProdsList *first)
 	}
 }
 
-ProdsList* NewNodeProdsList(ProdsList *Elem)
+ProdsList *NewNodeProdsList(ProdsList *Elem)
 {
 	ProdsList *n;
 
 	n = (ProdsList *)malloc(sizeof(ProdsList));
 
-	if( n == NULL )
+	if (n == NULL)
 		return NULL;
 
 	n->idProd = Elem->idProd;
@@ -230,22 +251,22 @@ ProdsList* NewNodeProdsList(ProdsList *Elem)
 	return n;
 }
 
-ProdsList* AppendProdsList(ProdsList *Elem, ProdsList *first)
+ProdsList *AppendProdsList(ProdsList *Elem, ProdsList *first)
 {
 	ProdsList *n = first, *nuovo;
 
 	// empty chain
-	if ( first == NULL )
+	if (first == NULL)
 		return NewNodeProdsList(Elem);
 
 	n = first;
-	while( n->next != NULL )
+	while (n->next != NULL)
 	{
 		n = n->next;
 	}
 
 	nuovo = NewNodeProdsList(Elem);
-	
+
 	n->next = nuovo;
 
 	return first;
@@ -258,14 +279,14 @@ void FreeArrays(Tables *pTables)
 	int x;
 	int y;
 
-	if ( pTables->aProds )
+	if (pTables->aProds)
 	{
 		x = 0;
-		for ( x = 0; x < pTables->countProds; x++ )
+		for (x = 0; x < pTables->countProds; x++)
 		{
-			if ( pTables->aProds[x].aSymbols )
+			if (pTables->aProds[x].aSymbols)
 				free(pTables->aProds[x].aSymbols);
-			if ( pTables->aProds[x].strAction )
+			if (pTables->aProds[x].strAction)
 				free(pTables->aProds[x].strAction);
 		}
 		free(pTables->aProds);
@@ -273,39 +294,38 @@ void FreeArrays(Tables *pTables)
 	free(pTables->strPrologue);
 	free(pTables->strEpilogue);
 
-	if ( pTables->aTerminals )
+	if (pTables->aTerminals)
 	{
-		for ( x = 0; x < pTables->countTerminals; x++ )
+		for (x = 0; x < pTables->countTerminals; x++)
 		{
-			if ( pTables->aTerminals[x].strLexeme )
+			if (pTables->aTerminals[x].strLexeme)
 				free(pTables->aTerminals[x].strLexeme);
 		}
 		free(pTables->aTerminals);
 	}
 
-	if ( pTables->aNonTerminals )
+	if (pTables->aNonTerminals)
 	{
-		for ( x = 0; x < pTables->countNonTerminals; x++ )
+		for (x = 0; x < pTables->countNonTerminals; x++)
 		{
 			FreeTerminalList(pTables->aNonTerminals[x].pFirstSet);
 			FreeTerminalList(pTables->aNonTerminals[x].pFollowSet);
-			if ( pTables->aNonTerminals[x].strLexeme )
+			if (pTables->aNonTerminals[x].strLexeme)
 				free(pTables->aNonTerminals[x].strLexeme);
 		}
 		free(pTables->aNonTerminals);
 	}
 
-
-	if ( pTables->tableLL )
+	if (pTables->tableLL)
 	{
-		for ( x = 0; x < pTables->countNonTerminals; x++ )
+		for (x = 0; x < pTables->countNonTerminals; x++)
 		{
-			for ( y = 0; y < pTables->countTerminals + 1; y++ )
+			for (y = 0; y < pTables->countTerminals + 1; y++)
 			{
-				if ( pTables->tableLL[x][y] )
+				if (pTables->tableLL[x][y])
 					FreeProdsList(pTables->tableLL[x][y]);
 			}
-			if ( pTables->tableLL[x] )
+			if (pTables->tableLL[x])
 				free(pTables->tableLL[x]);
 		}
 		free(pTables->tableLL);
@@ -316,34 +336,34 @@ void FreeArrays(Tables *pTables)
 
 void MakeArrays(Tables *pTables)
 {
-	pTables->aNonTerminals = (Symbol*)calloc(pTables->countTempNonTerminals, sizeof(Symbol));
-	if ( !pTables->aNonTerminals )
+	pTables->aNonTerminals = (Symbol *)calloc(pTables->countTempNonTerminals, sizeof(Symbol));
+	if (!pTables->aNonTerminals)
 	{
 		printf("Insufficient memory to allocate non-terminal arrays!\n");
 		return;
 	}
 
-	pTables->aTerminals = (Symbol*)calloc(pTables->countTempTerminals, sizeof(Symbol));
-	if ( !pTables->aTerminals )
+	pTables->aTerminals = (Symbol *)calloc(pTables->countTempTerminals, sizeof(Symbol));
+	if (!pTables->aTerminals)
 	{
 		printf("Insufficient memory to allocate terminal arrays!\n");
 		return;
 	}
 
-	pTables->aProds = (ArrayProduction*)calloc(pTables->countTempProds, sizeof(ArrayProduction));	
-	if ( !pTables->aProds )
+	pTables->aProds = (ArrayProduction *)calloc(pTables->countTempProds, sizeof(ArrayProduction));
+	if (!pTables->aProds)
 	{
 		printf("Insufficient memory to allocate production arrays!\n");
 		return;
 	}
-	
+
 	pTables->tableLL = NULL;
 	pTables->problemList = NULL;
 }
 
 static int ResizeArray(void **ppBuf, int count, int *pTempCount, size_t elemSize, const char *name)
 {
-	if ( count == 0 )
+	if (count == 0)
 	{
 		free(*ppBuf);
 		*ppBuf = NULL;
@@ -351,16 +371,16 @@ static int ResizeArray(void **ppBuf, int count, int *pTempCount, size_t elemSize
 		return 1;
 	}
 
-	if ( count != *pTempCount )
+	if (count != *pTempCount)
 	{
-		if ( (size_t)count > SIZE_MAX / elemSize )
+		if ((size_t)count > SIZE_MAX / elemSize)
 		{
 			fprintf(stderr, "Size overflow while reallocating %s array!\n", name);
 			return 0;
 		}
 		void *pOld = *ppBuf;
 		void *pNew = realloc(pOld, elemSize * (size_t)count);
-		if ( !pNew )
+		if (!pNew)
 		{
 			free(pOld);
 			*ppBuf = NULL;
@@ -376,22 +396,22 @@ static int ResizeArray(void **ppBuf, int count, int *pTempCount, size_t elemSize
 
 void ReallocArrays(Tables *pTables)
 {
-	if ( !ResizeArray((void **)&pTables->aTerminals, pTables->countTerminals,
-	                  &pTables->countTempTerminals, sizeof(Symbol), "terminals") )
+	if (!ResizeArray((void **)&pTables->aTerminals, pTables->countTerminals,
+					 &pTables->countTempTerminals, sizeof(Symbol), "terminals"))
 	{
 		pTables->countTerminals = 0;
 		return;
 	}
 
-	if ( !ResizeArray((void **)&pTables->aNonTerminals, pTables->countNonTerminals,
-	                  &pTables->countTempNonTerminals, sizeof(Symbol), "non-terminal") )
+	if (!ResizeArray((void **)&pTables->aNonTerminals, pTables->countNonTerminals,
+					 &pTables->countTempNonTerminals, sizeof(Symbol), "non-terminal"))
 	{
 		pTables->countNonTerminals = 0;
 		return;
 	}
 
-	if ( !ResizeArray((void **)&pTables->aProds, pTables->countProds,
-	                  &pTables->countTempProds, sizeof(ArrayProduction), "productions") )
+	if (!ResizeArray((void **)&pTables->aProds, pTables->countProds,
+					 &pTables->countTempProds, sizeof(ArrayProduction), "productions"))
 	{
 		pTables->countProds = 0;
 		return;
@@ -428,13 +448,13 @@ void PrintTables(Tables *pTables)
 	printf("\n");
 
 	printf("%d Productions:\n", pTables->countProds);
-	//x = 0;
-	for ( x = 0; x < pTables->countProds; x++ )
+	// x = 0;
+	for (x = 0; x < pTables->countProds; x++)
 	{
-		for ( y = 0; y < pTables->aProds[x].count; y++ )
+		for (y = 0; y < pTables->aProds[x].count; y++)
 		{
 			printf("%s ", pTables->aProds[x].aSymbols[y].strLexeme);
-			if ( y == 0 )
+			if (y == 0)
 			{
 				printf("-> ");
 			}
@@ -445,27 +465,27 @@ void PrintTables(Tables *pTables)
 	printf("\n");
 
 	printf("Nullable Set:\n");
-	for ( x = 0; x < pTables->countNonTerminals; x++ )
+	for (x = 0; x < pTables->countNonTerminals; x++)
 	{
-		if ( pTables->aNonTerminals[x].bNullable )
+		if (pTables->aNonTerminals[x].bNullable)
 			printf("%s\n", pTables->aNonTerminals[x].strLexeme);
 	}
 
 	printf("\n");
 
 	printf("First Set:\n");
-	for ( x = 0; x < pTables->countNonTerminals; x++ )
+	for (x = 0; x < pTables->countNonTerminals; x++)
 	{
 		printf("FIRST(%s) = { ", pTables->aNonTerminals[x].strLexeme);
 
 		bEmpty = 0;
 		pTermListTemp = pTables->aNonTerminals[x].pFirstSet;
-		while ( pTermListTemp != NULL )
+		while (pTermListTemp != NULL)
 		{
-			//printf("%d ", pTermListTemp->idSymbol);
-			if ( pTermListTemp->idSymbol == T_EMPTY )
+			// printf("%d ", pTermListTemp->idSymbol);
+			if (pTermListTemp->idSymbol == T_EMPTY)
 			{
-				//printf("empty ");
+				// printf("empty ");
 				bEmpty = 1;
 			}
 			else
@@ -474,7 +494,7 @@ void PrintTables(Tables *pTables)
 			}
 			pTermListTemp = pTermListTemp->next;
 		}
-		if ( bEmpty )
+		if (bEmpty)
 		{
 			printf("empty ");
 		}
@@ -484,22 +504,22 @@ void PrintTables(Tables *pTables)
 	printf("\n");
 
 	printf("Follow Set:\n");
-	for ( x = 0; x < pTables->countNonTerminals; x++ )
+	for (x = 0; x < pTables->countNonTerminals; x++)
 	{
 		printf("FOLLOW(%s) = { ", pTables->aNonTerminals[x].strLexeme);
 
 		bDollar = 0;
 		pTermListTemp = pTables->aNonTerminals[x].pFollowSet;
-		while ( pTermListTemp != NULL )
+		while (pTermListTemp != NULL)
 		{
-			if ( pTermListTemp->idSymbol == T_EMPTY )
+			if (pTermListTemp->idSymbol == T_EMPTY)
 			{
 				printf("empty ");
 			}
-			else if ( pTermListTemp->idSymbol == T_DOLLAR )
+			else if (pTermListTemp->idSymbol == T_DOLLAR)
 			{
 				bDollar = 1;
-				//printf("$ ");
+				// printf("$ ");
 			}
 			else
 			{
@@ -507,7 +527,7 @@ void PrintTables(Tables *pTables)
 			}
 			pTermListTemp = pTermListTemp->next;
 		}
-		if ( bDollar )
+		if (bDollar)
 		{
 			printf("$ ");
 		}
@@ -516,35 +536,35 @@ void PrintTables(Tables *pTables)
 
 	printf("\n");
 
-	if ( pTables->problemList )
+	if (pTables->problemList)
 		printf("LL Table:\n");
 	else
 		printf("LL(1) Table:\n");
-	if ( pTables->tableLL )
+	if (pTables->tableLL)
 	{
-		for ( x = 0; x < pTables->countNonTerminals; x++ )
+		for (x = 0; x < pTables->countNonTerminals; x++)
 		{
-			for ( y = 0; y < pTables->countTerminals + 1; y++ )
+			for (y = 0; y < pTables->countTerminals + 1; y++)
 			{
-				if ( pTables->tableLL[x][y] != NULL )
+				if (pTables->tableLL[x][y] != NULL)
 				{
 					pProdList = pTables->tableLL[x][y];
-					if ( y < pTables->countTerminals )
+					if (y < pTables->countTerminals)
 						printf("Table[%s, %s] = \n\t", pTables->aNonTerminals[x].strLexeme, pTables->aTerminals[y].strLexeme);
 					else
 						printf("Table[%s, $] = \n\t", pTables->aNonTerminals[x].strLexeme);
 
-					while ( pProdList != NULL )
+					while (pProdList != NULL)
 					{
-						for ( z = 0; z < pTables->aProds[pProdList->idProd].count; z++ )
+						for (z = 0; z < pTables->aProds[pProdList->idProd].count; z++)
 						{
 							printf("%s ", pTables->aProds[pProdList->idProd].aSymbols[z].strLexeme);
-							if ( z == 0 )
+							if (z == 0)
 							{
 								printf("-> ");
 							}
 						}
-						if ( pProdList->next != NULL )
+						if (pProdList->next != NULL)
 							printf("\n\t");
 						pProdList = pProdList->next;
 					}
@@ -556,31 +576,31 @@ void PrintTables(Tables *pTables)
 
 	printf("\n");
 
-	if ( pTables->problemList )
+	if (pTables->problemList)
 	{
 		printf("The grammar is not LL(1).\n");
 		printf("The following table entries contain more than one production:\n\n");
 
 		pProblemList = pTables->problemList;
-		while ( pProblemList != NULL )
+		while (pProblemList != NULL)
 		{
-			if ( pProblemList->idTerminal != T_DOLLAR )
+			if (pProblemList->idTerminal != T_DOLLAR)
 			{
-				if ( pProblemList->idTerminal >= pTables->countTerminals )
+				if (pProblemList->idTerminal >= pTables->countTerminals)
 				{
 					printf("Table[%s, $]\n", pTables->aNonTerminals[pProblemList->idNonTerminal].strLexeme);
 				}
 				else
 				{
 					printf("Table[%s, %s]\n",
-						pTables->aNonTerminals[pProblemList->idNonTerminal].strLexeme,
-						pTables->aTerminals[pProblemList->idTerminal].strLexeme);
+						   pTables->aNonTerminals[pProblemList->idNonTerminal].strLexeme,
+						   pTables->aTerminals[pProblemList->idTerminal].strLexeme);
 				}
 			}
 			else
 			{
 				printf("Table[%s, $]\n",
-					pTables->aNonTerminals[pProblemList->idNonTerminal].strLexeme);
+					   pTables->aNonTerminals[pProblemList->idNonTerminal].strLexeme);
 			}
 			pProblemList = pProblemList->next;
 		}
@@ -600,7 +620,8 @@ void MakeNullableSet(Tables *pTables)
 	for (x = 0; x < pTables->countNonTerminals; x++)
 		pTables->aNonTerminals[x].bNullable = 0;
 
-	do {
+	do
+	{
 		changed = 0;
 		for (x = 0; x < pTables->countProds; x++)
 		{
@@ -612,7 +633,7 @@ void MakeNullableSet(Tables *pTables)
 			for (y = 1; y < pTables->aProds[x].count; y++)
 			{
 				if (pTables->aProds[x].aSymbols[y].Type == T_TERMINAL ||
-				    !pTables->aNonTerminals[pTables->aProds[x].aSymbols[y].id].bNullable)
+					!pTables->aNonTerminals[pTables->aProds[x].aSymbols[y].id].bNullable)
 				{
 					allNullable = 0;
 					break;
@@ -658,7 +679,10 @@ void Ordina(Tables *pTables)
 	pSortedNT = (Symbol *)malloc((size_t)nNT * sizeof(Symbol));
 	if (!pQueue || !pVisited || !pOldToNew || !pSortedNT)
 	{
-		free(pQueue); free(pVisited); free(pOldToNew); free(pSortedNT);
+		free(pQueue);
+		free(pVisited);
+		free(pOldToNew);
+		free(pSortedNT);
 		fprintf(stderr, "Sort function: Insufficient memory!\n");
 		return;
 	}
@@ -752,7 +776,8 @@ int CheckGrammarSanity(const Tables *pTables)
 
 	int nNT = pTables->countNonTerminals;
 	int startId = (pTables->startSymbolId >= 0 && pTables->startSymbolId < nNT)
-	              ? pTables->startSymbolId : 0;
+					  ? pTables->startSymbolId
+					  : 0;
 
 	unsigned char *isGen = (unsigned char *)calloc((size_t)nNT, sizeof(unsigned char));
 	unsigned char *isReach = (unsigned char *)calloc((size_t)nNT, sizeof(unsigned char));
@@ -768,7 +793,8 @@ int CheckGrammarSanity(const Tables *pTables)
 
 	/* 1. Productive (generating) non-terminals: bottom-up fixed point */
 	int changed;
-	do {
+	do
+	{
 		changed = 0;
 		for (int p = 0; p < pTables->countProds; p++)
 		{
@@ -826,21 +852,21 @@ int CheckGrammarSanity(const Tables *pTables)
 		if (!isReach[nt])
 		{
 			fprintf(stderr, "Warning: Non-terminal '%s' is unreachable from start symbol '%s'.\n",
-			        pTables->aNonTerminals[nt].strLexeme,
-			        pTables->aNonTerminals[startId].strLexeme);
+					pTables->aNonTerminals[nt].strLexeme,
+					pTables->aNonTerminals[startId].strLexeme);
 		}
 		if (!isGen[nt])
 		{
 			if (nt == startId)
 			{
 				fprintf(stderr, "Error: Start symbol '%s' is non-productive (derives no terminal strings).\n",
-				        pTables->aNonTerminals[nt].strLexeme);
+						pTables->aNonTerminals[nt].strLexeme);
 				ok = 0;
 			}
 			else
 			{
 				fprintf(stderr, "Warning: Non-terminal '%s' is non-productive (cannot derive any terminal string).\n",
-				        pTables->aNonTerminals[nt].strLexeme);
+						pTables->aNonTerminals[nt].strLexeme);
 			}
 		}
 	}
@@ -856,7 +882,8 @@ void MakeFirstSets(Tables *pTables)
 	int x, y;
 	int nNT = pTables->countNonTerminals;
 	int nT = pTables->countTerminals;
-	if (nNT <= 0) return;
+	if (nNT <= 0)
+		return;
 
 	size_t stride = (size_t)nT + 2; /* [0..nT-1]=terminals, nT=EMPTY, nT+1=DOLLAR */
 	int emptyCol = nT;
@@ -868,7 +895,8 @@ void MakeFirstSets(Tables *pTables)
 	}
 
 	int changed;
-	do {
+	do
+	{
 		changed = 0;
 		for (x = 0; x < pTables->countProds; x++)
 		{
@@ -877,7 +905,7 @@ void MakeFirstSets(Tables *pTables)
 			{
 				if (!hasFirst[(size_t)lhs * stride + (size_t)emptyCol])
 				{
-					TerminalList tl = { T_EMPTY, NULL };
+					TerminalList tl = {T_EMPTY, NULL};
 					pTables->aNonTerminals[lhs].pFirstSet =
 						AppendTerminalList(&tl, pTables->aNonTerminals[lhs].pFirstSet, 0);
 					hasFirst[(size_t)lhs * stride + (size_t)emptyCol] = 1;
@@ -894,7 +922,7 @@ void MakeFirstSets(Tables *pTables)
 				{
 					if (!hasFirst[(size_t)lhs * stride + (size_t)sym.id])
 					{
-						TerminalList tl = { sym.id, NULL };
+						TerminalList tl = {sym.id, NULL};
 						pTables->aNonTerminals[lhs].pFirstSet =
 							AppendTerminalList(&tl, pTables->aNonTerminals[lhs].pFirstSet, 1);
 						hasFirst[(size_t)lhs * stride + (size_t)sym.id] = 1;
@@ -909,7 +937,7 @@ void MakeFirstSets(Tables *pTables)
 					while (src != NULL)
 					{
 						if (src->idSymbol >= 0 && src->idSymbol < nT &&
-						    !hasFirst[(size_t)lhs * stride + (size_t)src->idSymbol])
+							!hasFirst[(size_t)lhs * stride + (size_t)src->idSymbol])
 						{
 							pTables->aNonTerminals[lhs].pFirstSet =
 								AppendTerminalList(src, pTables->aNonTerminals[lhs].pFirstSet, 1);
@@ -928,7 +956,7 @@ void MakeFirstSets(Tables *pTables)
 
 			if (allNullable && !hasFirst[(size_t)lhs * stride + (size_t)emptyCol])
 			{
-				TerminalList tl = { T_EMPTY, NULL };
+				TerminalList tl = {T_EMPTY, NULL};
 				pTables->aNonTerminals[lhs].pFirstSet =
 					AppendTerminalList(&tl, pTables->aNonTerminals[lhs].pFirstSet, 0);
 				hasFirst[(size_t)lhs * stride + (size_t)emptyCol] = 1;
@@ -945,7 +973,8 @@ void MakeFollowSets(Tables *pTables)
 	int x, z, w;
 	int nNT = pTables->countNonTerminals;
 	int nT = pTables->countTerminals;
-	if (nNT <= 0) return;
+	if (nNT <= 0)
+		return;
 
 	size_t stride = (size_t)nT + 1; /* [0..nT-1]=terminals, nT=DOLLAR */
 	int dollarCol = nT;
@@ -957,17 +986,19 @@ void MakeFollowSets(Tables *pTables)
 	}
 
 	int startId = (pTables->startSymbolId >= 0 && pTables->startSymbolId < nNT)
-	              ? pTables->startSymbolId : 0;
+					  ? pTables->startSymbolId
+					  : 0;
 	if (pTables->countProds > 0)
 	{
-		TerminalList tl = { T_DOLLAR, NULL };
+		TerminalList tl = {T_DOLLAR, NULL};
 		pTables->aNonTerminals[startId].pFollowSet =
 			AppendTerminalList(&tl, pTables->aNonTerminals[startId].pFollowSet, 1);
 		hasFollow[(size_t)startId * stride + (size_t)dollarCol] = 1;
 	}
 
 	int changed;
-	do {
+	do
+	{
 		changed = 0;
 		for (x = 0; x < pTables->countProds; x++)
 		{
@@ -987,7 +1018,7 @@ void MakeFollowSets(Tables *pTables)
 					{
 						if (!hasFollow[(size_t)B * stride + (size_t)sym.id])
 						{
-							TerminalList tl = { sym.id, NULL };
+							TerminalList tl = {sym.id, NULL};
 							pTables->aNonTerminals[B].pFollowSet =
 								AppendTerminalList(&tl, pTables->aNonTerminals[B].pFollowSet, 1);
 							hasFollow[(size_t)B * stride + (size_t)sym.id] = 1;
@@ -1002,7 +1033,7 @@ void MakeFollowSets(Tables *pTables)
 						while (src != NULL)
 						{
 							if (src->idSymbol >= 0 && src->idSymbol < nT &&
-							    !hasFollow[(size_t)B * stride + (size_t)src->idSymbol])
+								!hasFollow[(size_t)B * stride + (size_t)src->idSymbol])
 							{
 								pTables->aNonTerminals[B].pFollowSet =
 									AppendTerminalList(src, pTables->aNonTerminals[B].pFollowSet, 1);
@@ -1026,7 +1057,7 @@ void MakeFollowSets(Tables *pTables)
 					{
 						int col = (src->idSymbol == T_DOLLAR) ? dollarCol : src->idSymbol;
 						if (col >= 0 && col <= nT &&
-						    !hasFollow[(size_t)B * stride + (size_t)col])
+							!hasFollow[(size_t)B * stride + (size_t)col])
 						{
 							pTables->aNonTerminals[B].pFollowSet =
 								AppendTerminalList(src, pTables->aNonTerminals[B].pFollowSet, 1);
@@ -1053,12 +1084,12 @@ static void AddLLTableEntry(Tables *pTables, int ntId, int termCol, int prodId)
 		cur = cur->next;
 	}
 
-	ProdsList pl = { prodId, NULL };
+	ProdsList pl = {prodId, NULL};
 	pTables->tableLL[ntId][termCol] = AppendProdsList(&pl, pTables->tableLL[ntId][termCol]);
 	ProdsList *head = pTables->tableLL[ntId][termCol];
 	if (head && head->next != NULL && head->next->next == NULL)
 	{
-		ProblemList prob = { ntId, termCol, NULL };
+		ProblemList prob = {ntId, termCol, NULL};
 		pTables->problemList = AppendProblemList(&prob, pTables->problemList);
 	}
 }
@@ -1082,7 +1113,8 @@ void MakeTableLL(Tables *pTables)
 		pTables->tableLL[x] = (ProdsList **)calloc((size_t)columns, sizeof(ProdsList *));
 		if (!pTables->tableLL[x])
 		{
-			for (int k = 0; k < x; k++) free(pTables->tableLL[k]);
+			for (int k = 0; k < x; k++)
+				free(pTables->tableLL[k]);
 			free(pTables->tableLL);
 			pTables->tableLL = NULL;
 			printf("Insufficient memory to allocate the columns from Table LL!\n");
@@ -1147,58 +1179,57 @@ int MakeHtmlFile(Tables *pTables, const char *szFileName)
 	ProblemList *pProblemList;
 
 	FILE *fp = fopen(szFileName, "wt");
-	if ( fp == NULL )
+	if (fp == NULL)
 	{
 		printf("Error opening file %s.\n", szFileName);
 		return 0;
 	}
 
 	fprintf(fp,
-		"<!DOCTYPE html>\n"
-		"<html lang=\"en\">\n"
-		"<head>\n"
-		"<meta charset=\"UTF-8\">\n"
-		"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n"
-		"<title>LL(1) Grammar Tools - Vincenzo Lo Cicero</title>\n"
-		"<style>\n"
-		"body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f4f6f9; color: #1e293b; margin: 0; padding: 24px; line-height: 1.5; }\n"
-		".container { max-width: 1200px; margin: 0 auto; }\n"
-		"h1 { font-size: 1.6rem; color: #0f172a; margin-bottom: 24px; border-bottom: 2px solid #cbd5e1; padding-bottom: 10px; }\n"
-		".card { background: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); padding: 20px 24px; margin-bottom: 24px; overflow-x: auto; }\n"
-		".card h2 { font-size: 1.15rem; color: #334155; margin-top: 0; margin-bottom: 14px; border-left: 4px solid #2563eb; padding-left: 10px; }\n"
-		".symbols-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }\n"
-		"ul.badge-list { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }\n"
-		"ul.badge-list li { font-family: 'Consolas', 'Monaco', monospace; background: #e2e8f0; color: #0f172a; padding: 4px 10px; border-radius: 6px; font-size: 0.9rem; font-weight: 600; }\n"
-		"ul.badge-list.term li { background: #dbeafe; color: #1e40af; }\n"
-		"table { border-collapse: collapse; width: 100%%; font-size: 0.92rem; }\n"
-		"table.prods { width: auto; min-width: 320px; }\n"
-		"table.prods td { padding: 5px 10px; border-bottom: 1px solid #f1f5f9; font-family: 'Consolas', 'Monaco', monospace; }\n"
-		"table.prods td.lhs { font-weight: bold; color: #0f172a; text-align: right; }\n"
-		"table.prods td.arrow { color: #64748b; text-align: center; }\n"
-		"table.prods td.rhs { color: #1d4ed8; }\n"
-		"table.grid-table th, table.grid-table td { border: 1px solid #cbd5e1; padding: 8px 12px; }\n"
-		"table.grid-table th { background-color: #1e293b; color: #ffffff; font-weight: 600; text-align: center; }\n"
-		"table.grid-table tr:nth-child(even) { background-color: #f8fafc; }\n"
-		"table.grid-table tr:hover { background-color: #f1f5f9; }\n"
-		".mono { font-family: 'Consolas', 'Monaco', monospace; }\n"
-		".nt-col { font-weight: bold; background-color: #f1f5f9; color: #0f172a; white-space: nowrap; }\n"
-		".yes { color: #15803d; font-weight: bold; }\n"
-		".no { color: #64748b; }\n"
-		".cell-prod { background-color: #eff6ff; color: #1e3a8a; font-family: 'Consolas', 'Monaco', monospace; font-weight: 600; white-space: nowrap; }\n"
-		".cell-conflict { background-color: #fef2f2; color: #b91c1c; font-family: 'Consolas', 'Monaco', monospace; font-weight: bold; white-space: nowrap; }\n"
-		".cell-error { color: #94a3b8; font-style: italic; text-align: center; font-size: 0.85rem; }\n"
-		".alert-error { background-color: #fef2f2; border: 1px solid #fecaca; border-left: 5px solid #dc2626; color: #991b1b; padding: 16px 20px; border-radius: 8px; margin-bottom: 24px; }\n"
-		".alert-error h3 { margin-top: 0; font-size: 1.1rem; }\n"
-		".step-box { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0284c7; border-radius: 6px; padding: 14px 18px; margin-bottom: 14px; }\n"
-		".step-box h3 { margin: 0 0 6px 0; font-size: 1rem; color: #0369a1; }\n"
-		".step-box p { margin: 0 0 8px 0; font-size: 0.92rem; color: #475569; }\n"
-		"pre.gram-snap { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 6px; font-family: 'Consolas', 'Monaco', monospace; font-size: 0.88rem; overflow-x: auto; margin: 0; }\n"
-		"</style>\n"
-		"</head>\n"
-		"<body>\n"
-		"<div class=\"container\">\n"
-		"<h1>LL(1) Grammar Tools &mdash; Vincenzo Lo Cicero</h1>\n"
-	);
+			"<!DOCTYPE html>\n"
+			"<html lang=\"en\">\n"
+			"<head>\n"
+			"<meta charset=\"UTF-8\">\n"
+			"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n"
+			"<title>LL(1) Grammar Tools - Vincenzo Lo Cicero</title>\n"
+			"<style>\n"
+			"body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f4f6f9; color: #1e293b; margin: 0; padding: 24px; line-height: 1.5; }\n"
+			".container { max-width: 1200px; margin: 0 auto; }\n"
+			"h1 { font-size: 1.6rem; color: #0f172a; margin-bottom: 24px; border-bottom: 2px solid #cbd5e1; padding-bottom: 10px; }\n"
+			".card { background: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); padding: 20px 24px; margin-bottom: 24px; overflow-x: auto; }\n"
+			".card h2 { font-size: 1.15rem; color: #334155; margin-top: 0; margin-bottom: 14px; border-left: 4px solid #2563eb; padding-left: 10px; }\n"
+			".symbols-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }\n"
+			"ul.badge-list { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }\n"
+			"ul.badge-list li { font-family: 'Consolas', 'Monaco', monospace; background: #e2e8f0; color: #0f172a; padding: 4px 10px; border-radius: 6px; font-size: 0.9rem; font-weight: 600; }\n"
+			"ul.badge-list.term li { background: #dbeafe; color: #1e40af; }\n"
+			"table { border-collapse: collapse; width: 100%%; font-size: 0.92rem; }\n"
+			"table.prods { width: auto; min-width: 320px; }\n"
+			"table.prods td { padding: 5px 10px; border-bottom: 1px solid #f1f5f9; font-family: 'Consolas', 'Monaco', monospace; }\n"
+			"table.prods td.lhs { font-weight: bold; color: #0f172a; text-align: right; }\n"
+			"table.prods td.arrow { color: #64748b; text-align: center; }\n"
+			"table.prods td.rhs { color: #1d4ed8; }\n"
+			"table.grid-table th, table.grid-table td { border: 1px solid #cbd5e1; padding: 8px 12px; }\n"
+			"table.grid-table th { background-color: #1e293b; color: #ffffff; font-weight: 600; text-align: center; }\n"
+			"table.grid-table tr:nth-child(even) { background-color: #f8fafc; }\n"
+			"table.grid-table tr:hover { background-color: #f1f5f9; }\n"
+			".mono { font-family: 'Consolas', 'Monaco', monospace; }\n"
+			".nt-col { font-weight: bold; background-color: #f1f5f9; color: #0f172a; white-space: nowrap; }\n"
+			".yes { color: #15803d; font-weight: bold; }\n"
+			".no { color: #64748b; }\n"
+			".cell-prod { background-color: #eff6ff; color: #1e3a8a; font-family: 'Consolas', 'Monaco', monospace; font-weight: 600; white-space: nowrap; }\n"
+			".cell-conflict { background-color: #fef2f2; color: #b91c1c; font-family: 'Consolas', 'Monaco', monospace; font-weight: bold; white-space: nowrap; }\n"
+			".cell-error { color: #94a3b8; font-style: italic; text-align: center; font-size: 0.85rem; }\n"
+			".alert-error { background-color: #fef2f2; border: 1px solid #fecaca; border-left: 5px solid #dc2626; color: #991b1b; padding: 16px 20px; border-radius: 8px; margin-bottom: 24px; }\n"
+			".alert-error h3 { margin-top: 0; font-size: 1.1rem; }\n"
+			".step-box { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #0284c7; border-radius: 6px; padding: 14px 18px; margin-bottom: 14px; }\n"
+			".step-box h3 { margin: 0 0 6px 0; font-size: 1rem; color: #0369a1; }\n"
+			".step-box p { margin: 0 0 8px 0; font-size: 0.92rem; color: #475569; }\n"
+			"pre.gram-snap { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 6px; font-family: 'Consolas', 'Monaco', monospace; font-size: 0.88rem; overflow-x: auto; margin: 0; }\n"
+			"</style>\n"
+			"</head>\n"
+			"<body>\n"
+			"<div class=\"container\">\n"
+			"<h1>LL(1) Grammar Tools &mdash; Vincenzo Lo Cicero</h1>\n");
 
 	// ---------------------------- Start Symbols ---------------------------------
 	fprintf(fp, "<div class=\"symbols-grid\">\n");
@@ -1227,12 +1258,12 @@ int MakeHtmlFile(Tables *pTables, const char *szFileName)
 	// ---------------------------- Start Productions ---------------------------------
 	fprintf(fp, "<div class=\"card\">\n<h2>%d Productions</h2>\n<table class=\"prods\">\n", pTables->countProds);
 
-	for ( x = 0; x < pTables->countProds; x++ )
+	for (x = 0; x < pTables->countProds; x++)
 	{
 		fprintf(fp, "<tr>\n");
-		for ( y = 0; y < pTables->aProds[x].count; y++ )
+		for (y = 0; y < pTables->aProds[x].count; y++)
 		{
-			if ( y == 0 )
+			if (y == 0)
 			{
 				fprintf(fp, "<td class=\"lhs\">");
 				PrintHtmlEscaped(fp, pTables->aProds[x].aSymbols[y].strLexeme);
@@ -1240,7 +1271,7 @@ int MakeHtmlFile(Tables *pTables, const char *szFileName)
 				fprintf(fp, "<td class=\"arrow\">&rarr;</td>\n");
 				fprintf(fp, "<td class=\"rhs\">");
 
-				if ( pTables->aProds[x].count == 1 )
+				if (pTables->aProds[x].count == 1)
 				{
 					fprintf(fp, "&epsilon;");
 				}
@@ -1258,28 +1289,27 @@ int MakeHtmlFile(Tables *pTables, const char *szFileName)
 
 	// ---------------------------- Start First Follow Sets ---------------------------------
 	fprintf(fp,
-		"<div class=\"card\">\n"
-		"<h2>First and Follow Sets</h2>\n"
-		"<table class=\"grid-table\">\n"
-		"<thead>\n"
-		"<tr>\n"
-		"<th>Non-Terminal</th>\n"
-		"<th>NULLABLE</th>\n"
-		"<th>FIRST</th>\n"
-		"<th>FOLLOW</th>\n"
-		"</tr>\n"
-		"</thead>\n"
-		"<tbody>\n"
-	);
+			"<div class=\"card\">\n"
+			"<h2>First and Follow Sets</h2>\n"
+			"<table class=\"grid-table\">\n"
+			"<thead>\n"
+			"<tr>\n"
+			"<th>Non-Terminal</th>\n"
+			"<th>NULLABLE</th>\n"
+			"<th>FIRST</th>\n"
+			"<th>FOLLOW</th>\n"
+			"</tr>\n"
+			"</thead>\n"
+			"<tbody>\n");
 
-	for ( x = 0; x < pTables->countNonTerminals; x++ )
+	for (x = 0; x < pTables->countNonTerminals; x++)
 	{
 		fprintf(fp, "<tr>\n");
 		fprintf(fp, "<td class=\"nt-col mono\">");
 		PrintHtmlEscaped(fp, pTables->aNonTerminals[x].strLexeme);
 		fprintf(fp, "</td>\n");
 
-		if ( pTables->aNonTerminals[x].bNullable )
+		if (pTables->aNonTerminals[x].bNullable)
 			fprintf(fp, "<td align=\"center\" class=\"yes\">Yes</td>\n");
 		else
 			fprintf(fp, "<td align=\"center\" class=\"no\">No</td>\n");
@@ -1287,9 +1317,9 @@ int MakeHtmlFile(Tables *pTables, const char *szFileName)
 		fprintf(fp, "<td class=\"mono\">");
 		bEmpty = 0;
 		pTermList = pTables->aNonTerminals[x].pFirstSet;
-		while ( pTermList != NULL )
+		while (pTermList != NULL)
 		{
-			if ( pTermList->idSymbol == T_EMPTY )
+			if (pTermList->idSymbol == T_EMPTY)
 				bEmpty = 1;
 			else
 			{
@@ -1298,16 +1328,16 @@ int MakeHtmlFile(Tables *pTables, const char *szFileName)
 			}
 			pTermList = pTermList->next;
 		}
-		if ( bEmpty )
+		if (bEmpty)
 			fprintf(fp, "&epsilon;");
 		fprintf(fp, "</td>\n");
 
 		fprintf(fp, "<td class=\"mono\">");
 		bDollar = 0;
 		pTermList = pTables->aNonTerminals[x].pFollowSet;
-		while ( pTermList != NULL )
+		while (pTermList != NULL)
 		{
-			if ( pTermList->idSymbol == T_DOLLAR )
+			if (pTermList->idSymbol == T_DOLLAR)
 				bDollar = 1;
 			else
 			{
@@ -1316,7 +1346,7 @@ int MakeHtmlFile(Tables *pTables, const char *szFileName)
 			}
 			pTermList = pTermList->next;
 		}
-		if ( bDollar )
+		if (bDollar)
 			fprintf(fp, "$ ");
 		fprintf(fp, "</td>\n");
 
@@ -1326,22 +1356,21 @@ int MakeHtmlFile(Tables *pTables, const char *szFileName)
 	// ---------------------------- End First Follow Sets ----------------------------------
 
 	// ---------------------------- Start Problems List ------------------------------------
-	if ( pTables->problemList )
+	if (pTables->problemList)
 	{
 		fprintf(fp,
-			"<div class=\"alert-error\">\n"
-			"<h3>Warning: The grammar is NOT LL(1)</h3>\n"
-			"<p>The following table entries contain more than one production (conflicts):</p>\n"
-			"<ul class=\"mono\">\n"
-		);
+				"<div class=\"alert-error\">\n"
+				"<h3>Warning: The grammar is NOT LL(1)</h3>\n"
+				"<p>The following table entries contain more than one production (conflicts):</p>\n"
+				"<ul class=\"mono\">\n");
 
 		pProblemList = pTables->problemList;
-		while ( pProblemList != NULL )
+		while (pProblemList != NULL)
 		{
 			fprintf(fp, "<li>Table[");
 			PrintHtmlEscaped(fp, pTables->aNonTerminals[pProblemList->idNonTerminal].strLexeme);
 			fprintf(fp, ", ");
-			if ( pProblemList->idTerminal != T_DOLLAR && pProblemList->idTerminal < pTables->countTerminals )
+			if (pProblemList->idTerminal != T_DOLLAR && pProblemList->idTerminal < pTables->countTerminals)
 				PrintHtmlEscaped(fp, pTables->aTerminals[pProblemList->idTerminal].strLexeme);
 			else
 				fputc('$', fp);
@@ -1354,16 +1383,16 @@ int MakeHtmlFile(Tables *pTables, const char *szFileName)
 
 	// ---------------------------- Start LL(1) Table ---------------------------------
 	fprintf(fp, "<div class=\"card\">\n");
-	if ( pTables->problemList )
+	if (pTables->problemList)
 		fprintf(fp, "<h2>LL Table (with conflicts)</h2>\n");
 	else
 		fprintf(fp, "<h2>LL(1) Parsing Table</h2>\n");
 
 	fprintf(fp, "<table class=\"grid-table\">\n  <thead>\n    <tr>\n      <th>Non-Terminal</th>\n");
-	for ( x = 0; x < pTables->countTerminals + 1; x++ )
+	for (x = 0; x < pTables->countTerminals + 1; x++)
 	{
 		fprintf(fp, "<th class=\"mono\">");
-		if ( x < pTables->countTerminals )
+		if (x < pTables->countTerminals)
 			PrintHtmlEscaped(fp, pTables->aTerminals[x].strLexeme);
 		else
 			fputc('$', fp);
@@ -1371,32 +1400,32 @@ int MakeHtmlFile(Tables *pTables, const char *szFileName)
 	}
 	fprintf(fp, "    </tr>\n  </thead>\n  <tbody>\n");
 
-	for ( x = 0; x < pTables->countNonTerminals; x++ )
+	for (x = 0; x < pTables->countNonTerminals; x++)
 	{
 		fprintf(fp, "<tr>\n");
 		fprintf(fp, "<td class=\"nt-col mono\">");
 		PrintHtmlEscaped(fp, pTables->aNonTerminals[x].strLexeme);
 		fprintf(fp, "</td>\n");
 
-		for ( y = 0; y < pTables->countTerminals + 1; y++ )
+		for (y = 0; y < pTables->countTerminals + 1; y++)
 		{
-			if ( pTables->tableLL[x][y] != NULL )
+			if (pTables->tableLL[x][y] != NULL)
 			{
 				pProdList = pTables->tableLL[x][y];
-				if ( pProdList->next != NULL )
+				if (pProdList->next != NULL)
 					fprintf(fp, "<td class=\"cell-conflict\">");
 				else
 					fprintf(fp, "<td class=\"cell-prod\">");
 
-				while ( pProdList != NULL )
+				while (pProdList != NULL)
 				{
-					for ( z = 0; z < pTables->aProds[pProdList->idProd].count; z++ )
+					for (z = 0; z < pTables->aProds[pProdList->idProd].count; z++)
 					{
 						PrintHtmlEscaped(fp, pTables->aProds[pProdList->idProd].aSymbols[z].strLexeme);
-						if ( z == 0 )
+						if (z == 0)
 						{
 							fprintf(fp, " &rarr; ");
-							if ( pTables->aProds[pProdList->idProd].count == 1 )
+							if (pTables->aProds[pProdList->idProd].count == 1)
 								fprintf(fp, "&epsilon;");
 						}
 						else
@@ -1404,7 +1433,7 @@ int MakeHtmlFile(Tables *pTables, const char *szFileName)
 							fputc(' ', fp);
 						}
 					}
-					if ( pProdList->next != NULL )
+					if (pProdList->next != NULL)
 						fprintf(fp, "<br>");
 					pProdList = pProdList->next;
 				}
@@ -1419,23 +1448,24 @@ int MakeHtmlFile(Tables *pTables, const char *szFileName)
 	}
 
 	fprintf(fp, "</tbody>\n</table>\n</div>\n");
-	
+
 	fprintf(fp, "</div>\n</body>\n</html>\n");
 	int err = ferror(fp);
-	if ( fclose(fp) != 0 || err )
+	if (fclose(fp) != 0 || err)
 	{
 		fprintf(stderr, "Error writing file '%s'.\n", szFileName);
 		return 0;
 	}
-	
-	return 1;		
+
+	return 1;
 }
 
 #define NT_OFFSET 1000
 
-char* TranslateSemanticAction(const char *rawCode, int rhsLen, const char *lhsExpr, const char *rhsFmt)
+char *TranslateSemanticAction(const char *rawCode, int rhsLen, const char *lhsExpr, const char *rhsFmt)
 {
-	if (!rawCode) return NULL;
+	if (!rawCode)
+		return NULL;
 	StrBuf out;
 	StrBufInit(&out);
 
@@ -1444,25 +1474,88 @@ char* TranslateSemanticAction(const char *rawCode, int rhsLen, const char *lhsEx
 
 	while (*p != '\0')
 	{
-		if (inLineCmt) { if (*p == '\n') inLineCmt = 0; StrBufAppendN(&out, p++, 1); continue; }
-		if (inBlkCmt) { if (*p == '*' && *(p+1) == '/') { StrBufAppendN(&out, p, 2); p += 2; inBlkCmt = 0; continue; } StrBufAppendN(&out, p++, 1); continue; }
-		if (inStr) { if (*p == '\\' && *(p+1)) { StrBufAppendN(&out, p, 2); p += 2; continue; } if (*p == '"') inStr = 0; StrBufAppendN(&out, p++, 1); continue; }
-		if (inChar) { if (*p == '\\' && *(p+1)) { StrBufAppendN(&out, p, 2); p += 2; continue; } if (*p == '\'') inChar = 0; StrBufAppendN(&out, p++, 1); continue; }
-		if (*p == '/' && *(p+1) == '/') { inLineCmt = 1; StrBufAppendN(&out, p, 2); p += 2; continue; }
-		if (*p == '/' && *(p+1) == '*') { inBlkCmt = 1; StrBufAppendN(&out, p, 2); p += 2; continue; }
-		if (*p == '"') { inStr = 1; StrBufAppendN(&out, p++, 1); continue; }
-		if (*p == '\'') { inChar = 1; StrBufAppendN(&out, p++, 1); continue; }
+		if (inLineCmt)
+		{
+			if (*p == '\n')
+				inLineCmt = 0;
+			StrBufAppendN(&out, p++, 1);
+			continue;
+		}
+		if (inBlkCmt)
+		{
+			if (*p == '*' && *(p + 1) == '/')
+			{
+				StrBufAppendN(&out, p, 2);
+				p += 2;
+				inBlkCmt = 0;
+				continue;
+			}
+			StrBufAppendN(&out, p++, 1);
+			continue;
+		}
+		if (inStr)
+		{
+			if (*p == '\\' && *(p + 1))
+			{
+				StrBufAppendN(&out, p, 2);
+				p += 2;
+				continue;
+			}
+			if (*p == '"')
+				inStr = 0;
+			StrBufAppendN(&out, p++, 1);
+			continue;
+		}
+		if (inChar)
+		{
+			if (*p == '\\' && *(p + 1))
+			{
+				StrBufAppendN(&out, p, 2);
+				p += 2;
+				continue;
+			}
+			if (*p == '\'')
+				inChar = 0;
+			StrBufAppendN(&out, p++, 1);
+			continue;
+		}
+		if (*p == '/' && *(p + 1) == '/')
+		{
+			inLineCmt = 1;
+			StrBufAppendN(&out, p, 2);
+			p += 2;
+			continue;
+		}
+		if (*p == '/' && *(p + 1) == '*')
+		{
+			inBlkCmt = 1;
+			StrBufAppendN(&out, p, 2);
+			p += 2;
+			continue;
+		}
+		if (*p == '"')
+		{
+			inStr = 1;
+			StrBufAppendN(&out, p++, 1);
+			continue;
+		}
+		if (*p == '\'')
+		{
+			inChar = 1;
+			StrBufAppendN(&out, p++, 1);
+			continue;
+		}
 
 		if (*p == '$')
 		{
-			if (*(p+1) == '$')
+			if (*(p + 1) == '$')
 			{
 				StrBufAppend(&out, lhsExpr);
 				p += 2;
 				continue;
 			}
-			if ((*(p+1) >= '0' && *(p+1) <= '9') ||
-			    (*(p+1) == '-' && *(p+2) >= '0' && *(p+2) <= '9'))
+			if ((*(p + 1) >= '0' && *(p + 1) <= '9') ||
+				(*(p + 1) == '-' && *(p + 2) >= '0' && *(p + 2) <= '9'))
 			{
 				char *endp = NULL;
 				long idx = strtol(p + 1, &endp, 10);
@@ -1470,13 +1563,15 @@ char* TranslateSemanticAction(const char *rawCode, int rhsLen, const char *lhsEx
 				if (idx >= 1 && idx <= rhsLen)
 				{
 					int n = snprintf(tmp, sizeof(tmp), rhsFmt, (int)idx);
-					if (n >= 0) StrBufAppend(&out, tmp);
+					if (n >= 0)
+						StrBufAppend(&out, tmp);
 				}
 				else
 				{
 					fprintf(stderr, "Warning: semantic placeholder $%ld out of range (1..%d).\n", idx, rhsLen);
 					int n = snprintf(tmp, sizeof(tmp), "((YYSTYPE){0} /* invalid $%ld */)", idx);
-					if (n >= 0) StrBufAppend(&out, tmp);
+					if (n >= 0)
+						StrBufAppend(&out, tmp);
 				}
 				p = endp;
 				continue;
@@ -1499,10 +1594,15 @@ int MakeCFile(Tables *pTables, const char *szFileName)
 
 	numTerms = pTables->countTerminals + 1;
 	int startNt = (pTables->startSymbolId >= 0 && pTables->startSymbolId < pTables->countNonTerminals)
-	              ? pTables->startSymbolId : 0;
+					  ? pTables->startSymbolId
+					  : 0;
 
 	FILE *fp = fopen(szFileName, "wt");
-	if (!fp) { fprintf(stderr, "Error opening file '%s'.\n", szFileName); return 0; }
+	if (!fp)
+	{
+		fprintf(stderr, "Error opening file '%s'.\n", szFileName);
+		return 0;
+	}
 
 	fprintf(fp, "/* LL(1) parser with semantic actions - vlcGrammarTools */\n#include <stdio.h>\n#include <stdlib.h>\n\n");
 	if (pTables->strPrologue && *pTables->strPrologue)
@@ -1510,7 +1610,7 @@ int MakeCFile(Tables *pTables, const char *szFileName)
 
 	fprintf(fp, "#ifndef YYSTYPE\n#define YYSTYPE double\n#endif\n#ifndef YYSCAN_T\ntypedef void *yyscan_t;\n#endif\nint yylex(YYSTYPE *yylval_param, yyscan_t yyscanner);\nvoid yyerror(yyscan_t yyscanner, const char *s);\n\n");
 	fprintf(fp, "#define LL_NUM_NONTERM %d\n#define LL_NUM_TERMINALS %d\n#define LL_NUM_PRODUCTIONS %d\n#define LL_TOKEN_DOLLAR %d\n#define LL_SYM_NT_BASE 10000\n#define LL_SYM_ACTION_BASE 20000\n\n",
-		pTables->countNonTerminals, numTerms, pTables->countProds, pTables->countTerminals);
+			pTables->countNonTerminals, numTerms, pTables->countProds, pTables->countTerminals);
 
 	fprintf(fp, "enum LlTokens {\n");
 	for (int t = 0; t < pTables->countTerminals; t++)
@@ -1533,34 +1633,42 @@ int MakeCFile(Tables *pTables, const char *szFileName)
 	for (int nt = 0; nt < pTables->countNonTerminals; nt++)
 	{
 		fprintf(fp, "\tNT_%s = %d%s\n", pTables->aNonTerminals[nt].strLexeme, nt,
-		        (nt < pTables->countNonTerminals - 1) ? "," : "");
+				(nt < pTables->countNonTerminals - 1) ? "," : "");
 	}
 	fprintf(fp, "};\n\n");
 
-	for (x = 0; x < pTables->countProds; x++) {
+	for (x = 0; x < pTables->countProds; x++)
+	{
 		fprintf(fp, "static const int prod_%d[] = { ", x);
-		for (y = 1; y < pTables->aProds[x].count; y++) {
+		for (y = 1; y < pTables->aProds[x].count; y++)
+		{
 			int sv = (pTables->aProds[x].aSymbols[y].Type == T_NONTERMINAL) ? (10000 + pTables->aProds[x].aSymbols[y].id) : pTables->aProds[x].aSymbols[y].id;
 			fprintf(fp, "%d, ", sv);
 		}
 		fprintf(fp, "-1 };\n");
 	}
 	fprintf(fp, "static const int * const aProductions[LL_NUM_PRODUCTIONS] = { ");
-	for (x = 0; x < pTables->countProds; x++) fprintf(fp, "prod_%d%s", x, (x < pTables->countProds - 1) ? ", " : "");
+	for (x = 0; x < pTables->countProds; x++)
+		fprintf(fp, "prod_%d%s", x, (x < pTables->countProds - 1) ? ", " : "");
 	fprintf(fp, " };\nstatic const int aProdRhsLen[LL_NUM_PRODUCTIONS] = { ");
-	for (x = 0; x < pTables->countProds; x++) fprintf(fp, "%d%s", pTables->aProds[x].count - 1, (x < pTables->countProds - 1) ? ", " : "");
+	for (x = 0; x < pTables->countProds; x++)
+		fprintf(fp, "%d%s", pTables->aProds[x].count - 1, (x < pTables->countProds - 1) ? ", " : "");
 	fprintf(fp, " };\n\nstatic const int tableLL[LL_NUM_NONTERM][LL_NUM_TERMINALS] = {\n");
-	for (x = 0; x < pTables->countNonTerminals; x++) {
+	for (x = 0; x < pTables->countNonTerminals; x++)
+	{
 		fprintf(fp, "\t{ ");
-		for (y = 0; y < numTerms; y++) {
+		for (y = 0; y < numTerms; y++)
+		{
 			int pid = (pTables->tableLL && pTables->tableLL[x][y]) ? pTables->tableLL[x][y]->idProd : -1;
 			fprintf(fp, "%3d%s", pid, (y < numTerms - 1) ? ", " : "");
 		}
 		fprintf(fp, " }%s\n", (x < pTables->countNonTerminals - 1) ? "," : "");
 	}
 	fprintf(fp, "};\n\nstatic void ExecuteLLAction(int prodId, YYSTYPE *valStack, int *vtop)\n{\n\tint rhsLen = aProdRhsLen[prodId];\n\tYYSTYPE yyval = {0};\n\tif (rhsLen > 0) yyval = valStack[*vtop - rhsLen + 1];\n\tswitch (prodId) {\n");
-	for (x = 0; x < pTables->countProds; x++) {
-		if (pTables->aProds[x].strAction && *pTables->aProds[x].strAction) {
+	for (x = 0; x < pTables->countProds; x++)
+	{
+		if (pTables->aProds[x].strAction && *pTables->aProds[x].strAction)
+		{
 			int rhsLen = pTables->aProds[x].count - 1;
 			char rhsFmt[64];
 			snprintf(rhsFmt, sizeof(rhsFmt), "valStack[*vtop - %d + %%d]", rhsLen);
@@ -1572,95 +1680,93 @@ int MakeCFile(Tables *pTables, const char *szFileName)
 	fprintf(fp, "\t\tdefault: break;\n\t}\n\t*vtop -= rhsLen;\n\tvalStack[++(*vtop)] = yyval;\n}\n\n");
 
 	fprintf(fp,
-		"int ParseLL1(yyscan_t yyscanner, YYSTYPE *pResult)\n{\n"
-		"\tsize_t cap = 256;\n"
-		"\tint *symStack = (int *)malloc(cap * sizeof(int));\n"
-		"\tYYSTYPE *valStack = (YYSTYPE *)malloc(cap * sizeof(YYSTYPE));\n"
-		"\tif (!symStack || !valStack) {\n"
-		"\t\tfree(symStack); free(valStack);\n"
-		"\t\tyyerror(yyscanner, \"Out of memory (initial allocation)\");\n"
-		"\t\treturn 0;\n"
-		"\t}\n"
-		"\tint stop = -1, vtop = -1;\n"
-		"\tYYSTYPE yylval = {0};\n"
-		"\tsymStack[++stop] = LL_TOKEN_DOLLAR;\n"
-		"\tsymStack[++stop] = LL_SYM_NT_BASE + %d;\n"
-		"\tint lookahead = yylex(&yylval, yyscanner);\n"
-		"\twhile (stop >= 0) {\n"
-		"\t\tint topSym = symStack[stop];\n"
-		"\t\tif (topSym >= LL_SYM_ACTION_BASE) {\n"
-		"\t\t\tint pid = topSym - LL_SYM_ACTION_BASE;\n"
-		"\t\t\tstop--;\n"
-		"\t\t\tif (aProdRhsLen[pid] == 0 && vtop >= (int)cap - 1) {\n"
-		"\t\t\t\tsize_t new_cap = cap * 2;\n"
-		"\t\t\t\tint *tmp_s = (int *)realloc(symStack, new_cap * sizeof(int));\n"
-		"\t\t\t\tif (!tmp_s) { free(symStack); free(valStack); yyerror(yyscanner, \"OOM\"); return 0; }\n"
-		"\t\t\t\tsymStack = tmp_s;\n"
-		"\t\t\t\tYYSTYPE *tmp_v = (YYSTYPE *)realloc(valStack, new_cap * sizeof(YYSTYPE));\n"
-		"\t\t\t\tif (!tmp_v) { free(symStack); free(valStack); yyerror(yyscanner, \"OOM\"); return 0; }\n"
-		"\t\t\t\tvalStack = tmp_v;\n"
-		"\t\t\t\tcap = new_cap;\n"
-		"\t\t\t}\n"
-		"\t\t\tExecuteLLAction(pid, valStack, &vtop);\n"
-		"\t\t}\n",
-		startNt
-	);
+			"int ParseLL1(yyscan_t yyscanner, YYSTYPE *pResult)\n{\n"
+			"\tsize_t cap = 256;\n"
+			"\tint *symStack = (int *)malloc(cap * sizeof(int));\n"
+			"\tYYSTYPE *valStack = (YYSTYPE *)malloc(cap * sizeof(YYSTYPE));\n"
+			"\tif (!symStack || !valStack) {\n"
+			"\t\tfree(symStack); free(valStack);\n"
+			"\t\tyyerror(yyscanner, \"Out of memory (initial allocation)\");\n"
+			"\t\treturn 0;\n"
+			"\t}\n"
+			"\tint stop = -1, vtop = -1;\n"
+			"\tYYSTYPE yylval = {0};\n"
+			"\tsymStack[++stop] = LL_TOKEN_DOLLAR;\n"
+			"\tsymStack[++stop] = LL_SYM_NT_BASE + %d;\n"
+			"\tint lookahead = yylex(&yylval, yyscanner);\n"
+			"\twhile (stop >= 0) {\n"
+			"\t\tint topSym = symStack[stop];\n"
+			"\t\tif (topSym >= LL_SYM_ACTION_BASE) {\n"
+			"\t\t\tint pid = topSym - LL_SYM_ACTION_BASE;\n"
+			"\t\t\tstop--;\n"
+			"\t\t\tif (aProdRhsLen[pid] == 0 && vtop >= (int)cap - 1) {\n"
+			"\t\t\t\tsize_t new_cap = cap * 2;\n"
+			"\t\t\t\tint *tmp_s = (int *)realloc(symStack, new_cap * sizeof(int));\n"
+			"\t\t\t\tif (!tmp_s) { free(symStack); free(valStack); yyerror(yyscanner, \"OOM\"); return 0; }\n"
+			"\t\t\t\tsymStack = tmp_s;\n"
+			"\t\t\t\tYYSTYPE *tmp_v = (YYSTYPE *)realloc(valStack, new_cap * sizeof(YYSTYPE));\n"
+			"\t\t\t\tif (!tmp_v) { free(symStack); free(valStack); yyerror(yyscanner, \"OOM\"); return 0; }\n"
+			"\t\t\t\tvalStack = tmp_v;\n"
+			"\t\t\t\tcap = new_cap;\n"
+			"\t\t\t}\n"
+			"\t\t\tExecuteLLAction(pid, valStack, &vtop);\n"
+			"\t\t}\n",
+			startNt);
 
 	fprintf(fp,
-		"\t\telse if (topSym < LL_SYM_NT_BASE) {\n"
-		"\t\t\tif (topSym == lookahead) {\n"
-		"\t\t\t\tstop--;\n"
-		"\t\t\t\tif (lookahead != LL_TOKEN_DOLLAR) {\n"
-		"\t\t\t\t\tif (vtop >= (int)cap - 1) {\n"
-		"\t\t\t\t\t\tsize_t new_cap = cap * 2;\n"
-		"\t\t\t\t\t\tint *tmp_s = (int *)realloc(symStack, new_cap * sizeof(int));\n"
-		"\t\t\t\t\t\tif (!tmp_s) { free(symStack); free(valStack); yyerror(yyscanner, \"OOM\"); return 0; }\n"
-		"\t\t\t\t\t\tsymStack = tmp_s;\n"
-		"\t\t\t\t\t\tYYSTYPE *tmp_v = (YYSTYPE *)realloc(valStack, new_cap * sizeof(YYSTYPE));\n"
-		"\t\t\t\t\t\tif (!tmp_v) { free(symStack); free(valStack); yyerror(yyscanner, \"OOM\"); return 0; }\n"
-		"\t\t\t\t\t\tvalStack = tmp_v;\n"
-		"\t\t\t\t\t\tcap = new_cap;\n"
-		"\t\t\t\t\t}\n"
-		"\t\t\t\t\tvalStack[++vtop] = yylval;\n"
-		"\t\t\t\t\tlookahead = yylex(&yylval, yyscanner);\n"
-		"\t\t\t\t}\n"
-		"\t\t\t}\n"
-		"\t\t\telse {\n"
-		"\t\t\t\tyyerror(yyscanner, \"Syntax error\");\n"
-		"\t\t\t\tfree(symStack); free(valStack);\n"
-		"\t\t\t\treturn 0;\n"
-		"\t\t\t}\n"
-		"\t\t} else {\n"
-		"\t\t\tint pid = (lookahead >= 0 && lookahead < LL_NUM_TERMINALS) ? tableLL[topSym - LL_SYM_NT_BASE][lookahead] : -1;\n"
-		"\t\t\tif (pid < 0) {\n"
-		"\t\t\t\tyyerror(yyscanner, \"Syntax error\");\n"
-		"\t\t\t\tfree(symStack); free(valStack);\n"
-		"\t\t\t\treturn 0;\n"
-		"\t\t\t}\n"
-		"\t\t\tstop--;\n"
-		"\t\t\tint needed = stop + 2 + aProdRhsLen[pid];\n"
-		"\t\t\tif (needed > (int)cap) {\n"
-		"\t\t\t\tsize_t new_cap = (size_t)needed * 2;\n"
-		"\t\t\t\tint *tmp_s = (int *)realloc(symStack, new_cap * sizeof(int));\n"
-		"\t\t\t\tif (!tmp_s) { free(symStack); free(valStack); yyerror(yyscanner, \"OOM\"); return 0; }\n"
-		"\t\t\t\tsymStack = tmp_s;\n"
-		"\t\t\t\tYYSTYPE *tmp_v = (YYSTYPE *)realloc(valStack, new_cap * sizeof(YYSTYPE));\n"
-		"\t\t\t\tif (!tmp_v) { free(symStack); free(valStack); yyerror(yyscanner, \"OOM\"); return 0; }\n"
-		"\t\t\t\tvalStack = tmp_v;\n"
-		"\t\t\t\tcap = new_cap;\n"
-		"\t\t\t}\n"
-		"\t\t\tsymStack[++stop] = LL_SYM_ACTION_BASE + pid;\n"
-		"\t\t\tfor (int i = aProdRhsLen[pid] - 1; i >= 0; i--) {\n"
-		"\t\t\t\tsymStack[++stop] = aProductions[pid][i];\n"
-		"\t\t\t}\n"
-		"\t\t}\n"
-		"\t}\n"
-		"\tif (pResult && vtop >= 0) *pResult = valStack[vtop];\n"
-		"\tfree(symStack);\n"
-		"\tfree(valStack);\n"
-		"\treturn 1;\n"
-		"}\n"
-	);
+			"\t\telse if (topSym < LL_SYM_NT_BASE) {\n"
+			"\t\t\tif (topSym == lookahead) {\n"
+			"\t\t\t\tstop--;\n"
+			"\t\t\t\tif (lookahead != LL_TOKEN_DOLLAR) {\n"
+			"\t\t\t\t\tif (vtop >= (int)cap - 1) {\n"
+			"\t\t\t\t\t\tsize_t new_cap = cap * 2;\n"
+			"\t\t\t\t\t\tint *tmp_s = (int *)realloc(symStack, new_cap * sizeof(int));\n"
+			"\t\t\t\t\t\tif (!tmp_s) { free(symStack); free(valStack); yyerror(yyscanner, \"OOM\"); return 0; }\n"
+			"\t\t\t\t\t\tsymStack = tmp_s;\n"
+			"\t\t\t\t\t\tYYSTYPE *tmp_v = (YYSTYPE *)realloc(valStack, new_cap * sizeof(YYSTYPE));\n"
+			"\t\t\t\t\t\tif (!tmp_v) { free(symStack); free(valStack); yyerror(yyscanner, \"OOM\"); return 0; }\n"
+			"\t\t\t\t\t\tvalStack = tmp_v;\n"
+			"\t\t\t\t\t\tcap = new_cap;\n"
+			"\t\t\t\t\t}\n"
+			"\t\t\t\t\tvalStack[++vtop] = yylval;\n"
+			"\t\t\t\t\tlookahead = yylex(&yylval, yyscanner);\n"
+			"\t\t\t\t}\n"
+			"\t\t\t}\n"
+			"\t\t\telse {\n"
+			"\t\t\t\tyyerror(yyscanner, \"Syntax error\");\n"
+			"\t\t\t\tfree(symStack); free(valStack);\n"
+			"\t\t\t\treturn 0;\n"
+			"\t\t\t}\n"
+			"\t\t} else {\n"
+			"\t\t\tint pid = (lookahead >= 0 && lookahead < LL_NUM_TERMINALS) ? tableLL[topSym - LL_SYM_NT_BASE][lookahead] : -1;\n"
+			"\t\t\tif (pid < 0) {\n"
+			"\t\t\t\tyyerror(yyscanner, \"Syntax error\");\n"
+			"\t\t\t\tfree(symStack); free(valStack);\n"
+			"\t\t\t\treturn 0;\n"
+			"\t\t\t}\n"
+			"\t\t\tstop--;\n"
+			"\t\t\tint needed = stop + 2 + aProdRhsLen[pid];\n"
+			"\t\t\tif (needed > (int)cap) {\n"
+			"\t\t\t\tsize_t new_cap = (size_t)needed * 2;\n"
+			"\t\t\t\tint *tmp_s = (int *)realloc(symStack, new_cap * sizeof(int));\n"
+			"\t\t\t\tif (!tmp_s) { free(symStack); free(valStack); yyerror(yyscanner, \"OOM\"); return 0; }\n"
+			"\t\t\t\tsymStack = tmp_s;\n"
+			"\t\t\t\tYYSTYPE *tmp_v = (YYSTYPE *)realloc(valStack, new_cap * sizeof(YYSTYPE));\n"
+			"\t\t\t\tif (!tmp_v) { free(symStack); free(valStack); yyerror(yyscanner, \"OOM\"); return 0; }\n"
+			"\t\t\t\tvalStack = tmp_v;\n"
+			"\t\t\t\tcap = new_cap;\n"
+			"\t\t\t}\n"
+			"\t\t\tsymStack[++stop] = LL_SYM_ACTION_BASE + pid;\n"
+			"\t\t\tfor (int i = aProdRhsLen[pid] - 1; i >= 0; i--) {\n"
+			"\t\t\t\tsymStack[++stop] = aProductions[pid][i];\n"
+			"\t\t\t}\n"
+			"\t\t}\n"
+			"\t}\n"
+			"\tif (pResult && vtop >= 0) *pResult = valStack[vtop];\n"
+			"\tfree(symStack);\n"
+			"\tfree(valStack);\n"
+			"\treturn 1;\n"
+			"}\n");
 
 	if (pTables->strEpilogue && *pTables->strEpilogue)
 		fprintf(fp, "\n/* --- Epilogue --- */\n%s\n", pTables->strEpilogue);

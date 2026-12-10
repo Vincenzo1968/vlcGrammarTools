@@ -3,7 +3,7 @@
 
    Author: Vincenzo Lo Cicero.
    e-mail: vincenzolocicero68@gmail.com
-         
+
    This file is part of vlcGrammarTools.
 
    vlcGrammarTools is free software: you can redistribute it and/or modify
@@ -116,7 +116,10 @@ void FreeConversionReport(ConversionReport *pRep)
 	pRep->steps = NULL;
 }
 
-void InitLalrTables(LalrTables *pLalr) { memset(pLalr, 0, sizeof(LalrTables)); }
+void InitLalrTables(LalrTables *pLalr)
+{
+	memset(pLalr, 0, sizeof(LalrTables));
+}
 
 static void FreeLalrActionList(LalrAction *act)
 {
@@ -588,7 +591,7 @@ int BuildLALR1(Tables *pTables, LalrTables *pLalr)
 				{
 					int targetSt = st->transitions[symIdx];
 					int rc = AddOrMergeItem(&pLalr->states[targetSt], pId, dot + 1,
-									        st->items[it].lookaheads, numT + 1);
+											st->items[it].lookaheads, numT + 1);
 					if (rc < 0)
 					{
 						FreeLalrTables(pLalr, pTables);
@@ -609,7 +612,7 @@ int BuildLALR1(Tables *pTables, LalrTables *pLalr)
 
 	size_t nStates = (size_t)pLalr->numStates;
 	pLalr->actionTable = (LalrAction ***)calloc(nStates, sizeof(LalrAction **));
-	pLalr->gotoTable   = (int **)calloc(nStates, sizeof(int *));
+	pLalr->gotoTable = (int **)calloc(nStates, sizeof(int *));
 	if (!pLalr->actionTable || !pLalr->gotoTable)
 	{
 		FreeLalrTables(pLalr, pTables);
@@ -866,13 +869,23 @@ static int EliminateLeftRecursion(Tables *pTables)
 				{
 					int betaLen = pTables->aProds[p].count - 1;
 					Symbol *rhs = (Symbol *)malloc((size_t)(betaLen + 1) * sizeof(Symbol));
-					if (!rhs) { free(isAlpha); free(isBeta); return -1; }
+					if (!rhs)
+					{
+						free(isAlpha);
+						free(isBeta);
+						return -1;
+					}
 					if (betaLen > 0)
 						memcpy(rhs, &pTables->aProds[p].aSymbols[1], (size_t)betaLen * sizeof(Symbol));
 					rhs[betaLen] = pTables->aNonTerminals[newNT];
 					int ok = AppendProduction(pTables, i, rhs, betaLen + 1);
 					free(rhs);
-					if (!ok) { free(isAlpha); free(isBeta); return -1; }
+					if (!ok)
+					{
+						free(isAlpha);
+						free(isBeta);
+						return -1;
+					}
 				}
 			}
 
@@ -882,13 +895,23 @@ static int EliminateLeftRecursion(Tables *pTables)
 				{
 					int alphaLen = pTables->aProds[p].count - 2;
 					Symbol *rhs = (Symbol *)malloc((size_t)(alphaLen + 1) * sizeof(Symbol));
-					if (!rhs) { free(isAlpha); free(isBeta); return -1; }
+					if (!rhs)
+					{
+						free(isAlpha);
+						free(isBeta);
+						return -1;
+					}
 					if (alphaLen > 0)
 						memcpy(rhs, &pTables->aProds[p].aSymbols[2], (size_t)alphaLen * sizeof(Symbol));
 					rhs[alphaLen] = pTables->aNonTerminals[newNT];
 					int ok = AppendProduction(pTables, newNT, rhs, alphaLen + 1);
 					free(rhs);
-					if (!ok) { free(isAlpha); free(isBeta); return -1; }
+					if (!ok)
+					{
+						free(isAlpha);
+						free(isBeta);
+						return -1;
+					}
 				}
 			}
 			if (!AppendProduction(pTables, newNT, NULL, 0))
@@ -912,7 +935,10 @@ static int EliminateLeftRecursion(Tables *pTables)
 	return anyChanged;
 }
 
-static int SymbolsEqual(Symbol a, Symbol b) { return (a.Type == b.Type && a.id == b.id); }
+static int SymbolsEqual(Symbol a, Symbol b)
+{
+	return (a.Type == b.Type && a.id == b.id);
+}
 
 static int PerformLeftFactoring(Tables *pTables)
 {
@@ -988,9 +1014,9 @@ static int PerformLeftFactoring(Tables *pTables)
 							matched[p] = 1;
 							int remLen = pTables->aProds[p].count - 1 - bestLen;
 							if (!AppendProduction(pTables, newNT,
-											      remLen > 0 ? &pTables->aProds[p].aSymbols[1 + bestLen]
-														     : NULL,
-											      remLen))
+												  remLen > 0 ? &pTables->aProds[p].aSymbols[1 + bestLen]
+															 : NULL,
+												  remLen))
 							{
 								free(matched);
 								return -1;
@@ -1060,7 +1086,7 @@ int ConvertLALRtoLL1(Tables *pTables, ConversionReport *pRep)
 {
 	pRep->converted = 1;
 	strncpy(pRep->sourceType, "LALR(1)", sizeof(pRep->sourceType) - 1);
-	strncpy(pRep->targetType, "LL(1)",   sizeof(pRep->targetType) - 1);
+	strncpy(pRep->targetType, "LL(1)", sizeof(pRep->targetType) - 1);
 
 	AddConversionStep(pRep, "1. Original LALR(1) grammar",
 					  "Initial grammar before top-down transformations.", pTables);
@@ -1077,11 +1103,11 @@ int ConvertLALRtoLL1(Tables *pTables, ConversionReport *pRep)
 	if (hadActions && !pTables->bIgnoreActions)
 	{
 		fprintf(stderr,
-		        "Warning: Semantic actions were discarded during LALR(1) -> LL(1) conversion; "
-		        "the generated LL(1) parser validates syntax only.\n");
+				"Warning: Semantic actions were discarded during LALR(1) -> LL(1) conversion; "
+				"the generated LL(1) parser validates syntax only.\n");
 		AddConversionStep(pRep, "Semantic actions discarded",
-		                  "LALR(1) -> LL(1) transformations restructure derivations, so embedded semantic actions were removed.",
-		                  NULL);
+						  "LALR(1) -> LL(1) transformations restructure derivations, so embedded semantic actions were removed.",
+						  NULL);
 	}
 
 	int lr = EliminateLeftRecursion(pTables);
@@ -1149,285 +1175,320 @@ int ConvertLALRtoLL1(Tables *pTables, ConversionReport *pRep)
 
 static void WriteHtmlHeader(FILE *fp, const char *pageTitle)
 {
-    fprintf(
-        fp,
-        "<!DOCTYPE html>\n<html lang='en'>\n<head>\n"
-        "<meta charset='UTF-8'>\n"
-        "<meta name='viewport' content='width=device-width, initial-scale=1.0'>\n"
-        "<title>");
-    PrintHtmlEscaped(fp, pageTitle);
-    fprintf(
-        fp,
-        " - Vincenzo Lo Cicero</title>\n"
-        "<style>\n"
-        "body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, "
-        "Helvetica, Arial, sans-serif; background-color: #f4f6f9; color: #1e293b; margin: "
-        "0; padding: 24px; line-height: 1.5; }\n"
-        ".container { max-width: 1280px; margin: 0 auto; }\n"
-        "h1 { font-size: 1.6rem; color: #0f172a; margin-bottom: 24px; border-bottom: 2px "
-        "solid #cbd5e1; padding-bottom: 10px; }\n"
-        ".card { background: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px "
-        "rgba(0,0,0,0.1); padding: 20px 24px; margin-bottom: 24px; overflow-x: auto; }\n"
-        ".card h2 { font-size: 1.15rem; color: #334155; margin-top: 0; margin-bottom: "
-        "14px; border-left: 4px solid #2563eb; padding-left: 10px; }\n"
-        ".step-box { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px "
-        "solid #0284c7; border-radius: 6px; padding: 14px 18px; margin-bottom: 14px; }\n"
-        ".step-box h3 { margin: 0 0 6px 0; font-size: 1rem; color: #0369a1; }\n"
-        ".step-box p { margin: 0 0 8px 0; font-size: 0.92rem; color: #475569; }\n"
-        "pre.gram-snap { background: #0f172a; color: #e2e8f0; padding: 12px; "
-        "border-radius: 6px; font-family: 'Consolas', 'Monaco', monospace; font-size: "
-        "0.88rem; overflow-x: auto; margin: 0; }\n"
-        "table.grid-table { border-collapse: collapse; width: 100%%; font-size: 0.88rem; "
-        "}\n"
-        "table.grid-table th, table.grid-table td { border: 1px solid #cbd5e1; padding: "
-        "7px 10px; }\n"
-        "table.grid-table th { background-color: #1e293b; color: #ffffff; font-weight: "
-        "600; text-align: center; }\n"
-        "table.grid-table tr:nth-child(even) { background-color: #f8fafc; }\n"
-        ".mono { font-family: 'Consolas', 'Monaco', monospace; }\n"
-        ".cell-shift { background-color: #eff6ff; color: #1d4ed8; font-weight: 600; "
-        "text-align: center; }\n"
-        ".cell-reduce { background-color: #f0fdf4; color: #15803d; font-weight: 600; "
-        "text-align: center; }\n"
-        ".cell-accept { background-color: #fef9c3; color: #854d0e; font-weight: bold; "
-        "text-align: center; }\n"
-        ".cell-goto { background-color: #f1f5f9; color: #0f172a; font-weight: 600; "
-        "text-align: center; }\n"
-        ".cell-conflict { background-color: #fef2f2; color: #b91c1c; font-weight: bold; "
-        "text-align: center; }\n"
-        ".cell-err { color: #cbd5e1; text-align: center; }\n"
-        ".badge-la { background: #e0e7ff; color: #3730a3; padding: 2px 6px; "
-        "border-radius: 4px; font-size: 0.82rem; }\n"
-        "</style>\n</head>\n<body>\n"
-        "<div class='container'>\n<h1>");
-    PrintHtmlEscaped(fp, pageTitle);
-    fprintf(fp, " - Vincenzo Lo Cicero</h1>\n");
+	fprintf(
+		fp,
+		"<!DOCTYPE html>\n<html lang='en'>\n<head>\n"
+		"<meta charset='UTF-8'>\n"
+		"<meta name='viewport' content='width=device-width, initial-scale=1.0'>\n"
+		"<title>");
+	PrintHtmlEscaped(fp, pageTitle);
+	fprintf(
+		fp,
+		" - Vincenzo Lo Cicero</title>\n"
+		"<style>\n"
+		"body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, "
+		"Helvetica, Arial, sans-serif; background-color: #f4f6f9; color: #1e293b; margin: "
+		"0; padding: 24px; line-height: 1.5; }\n"
+		".container { max-width: 1280px; margin: 0 auto; }\n"
+		"h1 { font-size: 1.6rem; color: #0f172a; margin-bottom: 24px; border-bottom: 2px "
+		"solid #cbd5e1; padding-bottom: 10px; }\n"
+		".card { background: #ffffff; border-radius: 8px; box-shadow: 0 1px 3px "
+		"rgba(0,0,0,0.1); padding: 20px 24px; margin-bottom: 24px; overflow-x: auto; }\n"
+		".card h2 { font-size: 1.15rem; color: #334155; margin-top: 0; margin-bottom: "
+		"14px; border-left: 4px solid #2563eb; padding-left: 10px; }\n"
+		".step-box { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px "
+		"solid #0284c7; border-radius: 6px; padding: 14px 18px; margin-bottom: 14px; }\n"
+		".step-box h3 { margin: 0 0 6px 0; font-size: 1rem; color: #0369a1; }\n"
+		".step-box p { margin: 0 0 8px 0; font-size: 0.92rem; color: #475569; }\n"
+		"pre.gram-snap { background: #0f172a; color: #e2e8f0; padding: 12px; "
+		"border-radius: 6px; font-family: 'Consolas', 'Monaco', monospace; font-size: "
+		"0.88rem; overflow-x: auto; margin: 0; }\n"
+		"table.grid-table { border-collapse: collapse; width: 100%%; font-size: 0.88rem; "
+		"}\n"
+		"table.grid-table th, table.grid-table td { border: 1px solid #cbd5e1; padding: "
+		"7px 10px; }\n"
+		"table.grid-table th { background-color: #1e293b; color: #ffffff; font-weight: "
+		"600; text-align: center; }\n"
+		"table.grid-table tr:nth-child(even) { background-color: #f8fafc; }\n"
+		".mono { font-family: 'Consolas', 'Monaco', monospace; }\n"
+		".cell-shift { background-color: #eff6ff; color: #1d4ed8; font-weight: 600; "
+		"text-align: center; }\n"
+		".cell-reduce { background-color: #f0fdf4; color: #15803d; font-weight: 600; "
+		"text-align: center; }\n"
+		".cell-accept { background-color: #fef9c3; color: #854d0e; font-weight: bold; "
+		"text-align: center; }\n"
+		".cell-goto { background-color: #f1f5f9; color: #0f172a; font-weight: 600; "
+		"text-align: center; }\n"
+		".cell-conflict { background-color: #fef2f2; color: #b91c1c; font-weight: bold; "
+		"text-align: center; }\n"
+		".cell-err { color: #cbd5e1; text-align: center; }\n"
+		".badge-la { background: #e0e7ff; color: #3730a3; padding: 2px 6px; "
+		"border-radius: 4px; font-size: 0.82rem; }\n"
+		"</style>\n</head>\n<body>\n"
+		"<div class='container'>\n<h1>");
+	PrintHtmlEscaped(fp, pageTitle);
+	fprintf(fp, " - Vincenzo Lo Cicero</h1>\n");
 }
 
 static void WriteConversionReportSection(FILE *fp, const ConversionReport *pRep)
 {
-    if (!pRep || !pRep->converted)
-        return;
-    fprintf(fp, "<div class='card'>\n<h2>Conversion Report: ");
-    PrintHtmlEscaped(fp, pRep->sourceType);
-    fprintf(fp, " → ");
-    PrintHtmlEscaped(fp, pRep->targetType);
-    fprintf(fp, "</h2>\n");
-    for (const ConversionStep *s = pRep->steps; s != NULL; s = s->next)
-    {
-        fprintf(fp, "<div class='step-box'>\n<h3>");
-        PrintHtmlEscaped(fp, s->title);
-        fprintf(fp, "</h3>\n<p>");
-        PrintHtmlEscaped(fp, s->description);
-        fprintf(fp, "</p>\n");
-        if (s->grammarSnapshot)
-        {
-            fprintf(fp, "<pre class='gram-snap'>");
-            PrintHtmlEscaped(fp, s->grammarSnapshot);
-            fprintf(fp, "</pre>\n");
-        }
-        fprintf(fp, "</div>\n");
-    }
-    fprintf(fp, "</div>\n");
+	if (!pRep || !pRep->converted)
+		return;
+	fprintf(fp, "<div class='card'>\n<h2>Conversion Report: ");
+	PrintHtmlEscaped(fp, pRep->sourceType);
+	fprintf(fp, " → ");
+	PrintHtmlEscaped(fp, pRep->targetType);
+	fprintf(fp, "</h2>\n");
+	for (const ConversionStep *s = pRep->steps; s != NULL; s = s->next)
+	{
+		fprintf(fp, "<div class='step-box'>\n<h3>");
+		PrintHtmlEscaped(fp, s->title);
+		fprintf(fp, "</h3>\n<p>");
+		PrintHtmlEscaped(fp, s->description);
+		fprintf(fp, "</p>\n");
+		if (s->grammarSnapshot)
+		{
+			fprintf(fp, "<pre class='gram-snap'>");
+			PrintHtmlEscaped(fp, s->grammarSnapshot);
+			fprintf(fp, "</pre>\n");
+		}
+		fprintf(fp, "</div>\n");
+	}
+	fprintf(fp, "</div>\n");
 }
 
 int MakeHtmlFileWithReport(Tables *pTables, ConversionReport *pRep, const char *szFileName)
 {
-    if (!pRep || !pRep->converted)
-        return MakeHtmlFile(pTables, szFileName);
+	if (!pRep || !pRep->converted)
+		return MakeHtmlFile(pTables, szFileName);
 
-    if (!MakeHtmlFile(pTables, szFileName))
-        return 0;
+	if (!MakeHtmlFile(pTables, szFileName))
+		return 0;
 
-    FILE *fp = fopen(szFileName, "rt");
-    if (!fp) return 0;
-    fseek(fp, 0, SEEK_END);
-    long sz = ftell(fp);
-    if (sz < 0) { fclose(fp); return 0; }
-    rewind(fp);
-    char *orig = (char *)malloc((size_t)sz + 1);
-    if (!orig) { fclose(fp); return 0; }
-    size_t nread = fread(orig, 1, (size_t)sz, fp);
-    orig[nread] = '\0';
-    fclose(fp);
-    char *h1End = strstr(orig, "</h1>");
-    if (!h1End) { free(orig); return 0; }
-    h1End += 5;
-    fp = fopen(szFileName, "wt");
-    if (!fp) { free(orig); fprintf(stderr, "Error opening file '%s'.\n", szFileName); return 0; }
-    fwrite(orig, 1, (size_t)(h1End - orig), fp);
-    fprintf(fp, "\n");
-    WriteConversionReportSection(fp, pRep);
-    fprintf(fp, "%s", h1End);
-    int err = ferror(fp);
-    free(orig);
-    if (fclose(fp) != 0 || err)
-    {
-        fprintf(stderr, "Error writing file '%s'.\n", szFileName);
-        return 0;
-    }
-    return 1;
+	FILE *fp = fopen(szFileName, "rt");
+	if (!fp)
+		return 0;
+	fseek(fp, 0, SEEK_END);
+	long sz = ftell(fp);
+	if (sz < 0)
+	{
+		fclose(fp);
+		return 0;
+	}
+	rewind(fp);
+	char *orig = (char *)malloc((size_t)sz + 1);
+	if (!orig)
+	{
+		fclose(fp);
+		return 0;
+	}
+	size_t nread = fread(orig, 1, (size_t)sz, fp);
+	orig[nread] = '\0';
+	fclose(fp);
+	char *h1End = strstr(orig, "</h1>");
+	if (!h1End)
+	{
+		free(orig);
+		return 0;
+	}
+	h1End += 5;
+	fp = fopen(szFileName, "wt");
+	if (!fp)
+	{
+		free(orig);
+		fprintf(stderr, "Error opening file '%s'.\n", szFileName);
+		return 0;
+	}
+	fwrite(orig, 1, (size_t)(h1End - orig), fp);
+	fprintf(fp, "\n");
+	WriteConversionReportSection(fp, pRep);
+	fprintf(fp, "%s", h1End);
+	int err = ferror(fp);
+	free(orig);
+	if (fclose(fp) != 0 || err)
+	{
+		fprintf(stderr, "Error writing file '%s'.\n", szFileName);
+		return 0;
+	}
+	return 1;
 }
 
 int MakeLalrHtmlFile(Tables *pTables, LalrTables *pLalr, ConversionReport *pRep,
-                     const char *szFileName)
+					 const char *szFileName)
 {
-    int startId = GetStartSymbolId(pTables);
-    FILE *fp = fopen(szFileName, "wt");
-    if (!fp)
-    {
-        fprintf(stderr, "Error opening file '%s'.\n", szFileName);
-        return 0;
-    }
-    WriteHtmlHeader(fp, "LALR(1) Grammar Tools");
-    WriteConversionReportSection(fp, pRep);
+	int startId = GetStartSymbolId(pTables);
+	FILE *fp = fopen(szFileName, "wt");
+	if (!fp)
+	{
+		fprintf(stderr, "Error opening file '%s'.\n", szFileName);
+		return 0;
+	}
+	WriteHtmlHeader(fp, "LALR(1) Grammar Tools");
+	WriteConversionReportSection(fp, pRep);
 
-    fprintf(fp,
-            "<div class='card'>\n<h2>Numbered Productions (%d)</h2>\n"
-            "<table class='grid-table' style='width: auto;'>\n"
-            "<tr><th>Production ID</th><th>Production</th></tr>\n",
-            pTables->countProds);
-    for (int i = 0; i < pTables->countProds; i++)
-    {
-        fprintf(fp, "<tr><td class='mono' align='center'>%d</td><td class='mono'>", i);
-        PrintHtmlEscaped(fp, pTables->aProds[i].aSymbols[0].strLexeme);
-        fprintf(fp, " → ");
-        if (pTables->aProds[i].count == 1)
-            fprintf(fp, "ε");
-        else
-            for (int j = 1; j < pTables->aProds[i].count; j++)
-            {
-                PrintHtmlEscaped(fp, pTables->aProds[i].aSymbols[j].strLexeme);
-                fputc(' ', fp);
-            }
-        fprintf(fp, "</td></tr>\n");
-    }
-    fprintf(fp, "</table>\n</div>\n");
+	fprintf(fp,
+			"<div class='card'>\n<h2>Numbered Productions (%d)</h2>\n"
+			"<table class='grid-table' style='width: auto;'>\n"
+			"<tr><th>Production ID</th><th>Production</th></tr>\n",
+			pTables->countProds);
+	for (int i = 0; i < pTables->countProds; i++)
+	{
+		fprintf(fp, "<tr><td class='mono' align='center'>%d</td><td class='mono'>", i);
+		PrintHtmlEscaped(fp, pTables->aProds[i].aSymbols[0].strLexeme);
+		fprintf(fp, " → ");
+		if (pTables->aProds[i].count == 1)
+			fprintf(fp, "ε");
+		else
+			for (int j = 1; j < pTables->aProds[i].count; j++)
+			{
+				PrintHtmlEscaped(fp, pTables->aProds[i].aSymbols[j].strLexeme);
+				fputc(' ', fp);
+			}
+		fprintf(fp, "</td></tr>\n");
+	}
+	fprintf(fp, "</table>\n</div>\n");
 
-    fprintf(fp,
-            "<div class='card'>\n<h2>Canonical LALR(1) Automaton (%d States)</h2>\n"
-            "<table class='grid-table'>\n"
-            "<tr><th>State</th><th>LALR(1) Item [Production, Lookahead]</th></tr>\n",
-            pLalr->numStates);
-    for (int st = 0; st < pLalr->numStates; st++)
-    {
-        fprintf(fp, "<tr><td class='mono' align='center'>I%d</td><td class='mono'>\n", st);
-        for (int it = 0; it < pLalr->states[st].numItems; it++)
-        {
-            int pId = pLalr->states[st].items[it].prodId;
-            int dot = pLalr->states[st].items[it].dotPos;
-            if (pId == -1)
-            {
-                fprintf(fp, "S' → %s", (dot == 1) ? "• " : "");
-                PrintHtmlEscaped(fp, pTables->aNonTerminals[startId].strLexeme);
-                fprintf(fp, "%s", (dot == 2) ? " •" : "");
-            }
-            else
-            {
-                const ArrayProduction *p = &pTables->aProds[pId];
-                PrintHtmlEscaped(fp, p->aSymbols[0].strLexeme);
-                fprintf(fp, " → ");
-                for (int k = 1; k < p->count; k++)
-                {
-                    if (k == dot) fprintf(fp, "• ");
-                    PrintHtmlEscaped(fp, p->aSymbols[k].strLexeme);
-                    fputc(' ', fp);
-                }
-                if (dot == p->count) fprintf(fp, "•");
-            }
-            fprintf(fp, " <span class='badge-la'>{ ");
-            for (int t = 0; t <= pTables->countTerminals; t++)
-                if (pLalr->states[st].items[it].lookaheads[t])
-                {
-                    if (t == pTables->countTerminals)
-                        fputc('$', fp);
-                    else
-                        PrintHtmlEscaped(fp, pTables->aTerminals[t].strLexeme);
-                    fputc(' ', fp);
-                }
-            fprintf(fp, "}</span><br>\n");
-        }
-        fprintf(fp, "</td></tr>\n");
-    }
-    fprintf(fp, "</table>\n</div>\n");
+	fprintf(fp,
+			"<div class='card'>\n<h2>Canonical LALR(1) Automaton (%d States)</h2>\n"
+			"<table class='grid-table'>\n"
+			"<tr><th>State</th><th>LALR(1) Item [Production, Lookahead]</th></tr>\n",
+			pLalr->numStates);
+	for (int st = 0; st < pLalr->numStates; st++)
+	{
+		fprintf(fp, "<tr><td class='mono' align='center'>I%d</td><td class='mono'>\n", st);
+		for (int it = 0; it < pLalr->states[st].numItems; it++)
+		{
+			int pId = pLalr->states[st].items[it].prodId;
+			int dot = pLalr->states[st].items[it].dotPos;
+			if (pId == -1)
+			{
+				fprintf(fp, "S' → %s", (dot == 1) ? "• " : "");
+				PrintHtmlEscaped(fp, pTables->aNonTerminals[startId].strLexeme);
+				fprintf(fp, "%s", (dot == 2) ? " •" : "");
+			}
+			else
+			{
+				const ArrayProduction *p = &pTables->aProds[pId];
+				PrintHtmlEscaped(fp, p->aSymbols[0].strLexeme);
+				fprintf(fp, " → ");
+				for (int k = 1; k < p->count; k++)
+				{
+					if (k == dot)
+						fprintf(fp, "• ");
+					PrintHtmlEscaped(fp, p->aSymbols[k].strLexeme);
+					fputc(' ', fp);
+				}
+				if (dot == p->count)
+					fprintf(fp, "•");
+			}
+			fprintf(fp, " <span class='badge-la'>{ ");
+			for (int t = 0; t <= pTables->countTerminals; t++)
+				if (pLalr->states[st].items[it].lookaheads[t])
+				{
+					if (t == pTables->countTerminals)
+						fputc('$', fp);
+					else
+						PrintHtmlEscaped(fp, pTables->aTerminals[t].strLexeme);
+					fputc(' ', fp);
+				}
+			fprintf(fp, "}</span><br>\n");
+		}
+		fprintf(fp, "</td></tr>\n");
+	}
+	fprintf(fp, "</table>\n</div>\n");
 
-    fprintf(fp,
-            "<div class='card'>\n<h2>LALR(1) Parsing Table (ACTION / GOTO)</h2>\n"
-            "<table class='grid-table'>\n"
-            "<tr><th rowspan='2'>State</th>"
-            "<th colspan='%d'>ACTION</th><th colspan='%d'>GOTO</th></tr>\n",
-            pTables->countTerminals + 1, pTables->countNonTerminals);
-    fprintf(fp, "<tr>");
-    for (int t = 0; t < pTables->countTerminals; t++)
-    {
-        fprintf(fp, "<th class='mono'>");
-        PrintHtmlEscaped(fp, pTables->aTerminals[t].strLexeme);
-        fprintf(fp, "</th>");
-    }
-    fprintf(fp, "<th class='mono'>$</th>");
-    for (int nt = 0; nt < pTables->countNonTerminals; nt++)
-    {
-        fprintf(fp, "<th class='mono'>");
-        PrintHtmlEscaped(fp, pTables->aNonTerminals[nt].strLexeme);
-        fprintf(fp, "</th>");
-    }
-    fprintf(fp, "</tr>\n");
+	fprintf(fp,
+			"<div class='card'>\n<h2>LALR(1) Parsing Table (ACTION / GOTO)</h2>\n"
+			"<table class='grid-table'>\n"
+			"<tr><th rowspan='2'>State</th>"
+			"<th colspan='%d'>ACTION</th><th colspan='%d'>GOTO</th></tr>\n",
+			pTables->countTerminals + 1, pTables->countNonTerminals);
+	fprintf(fp, "<tr>");
+	for (int t = 0; t < pTables->countTerminals; t++)
+	{
+		fprintf(fp, "<th class='mono'>");
+		PrintHtmlEscaped(fp, pTables->aTerminals[t].strLexeme);
+		fprintf(fp, "</th>");
+	}
+	fprintf(fp, "<th class='mono'>$</th>");
+	for (int nt = 0; nt < pTables->countNonTerminals; nt++)
+	{
+		fprintf(fp, "<th class='mono'>");
+		PrintHtmlEscaped(fp, pTables->aNonTerminals[nt].strLexeme);
+		fprintf(fp, "</th>");
+	}
+	fprintf(fp, "</tr>\n");
 
-    for (int st = 0; st < pLalr->numStates; st++)
-    {
-        fprintf(fp, "<tr><td class='mono' align='center'>%d</td>", st);
-        for (int t = 0; t <= pTables->countTerminals; t++)
-        {
-            LalrAction *act = pLalr->actionTable[st][t];
-            if (!act)
-            {
-                fprintf(fp, "<td class='cell-err'>·</td>");
-            }
-            else
-            {
-                const char *cls = (act->next != NULL)            ? "cell-conflict"
-                                  : (act->type == ACT_SHIFT)     ? "cell-shift"
-                                  : (act->type == ACT_REDUCE)    ? "cell-reduce"
-                                                                 : "cell-accept";
-                fprintf(fp, "<td class='mono %s'>", cls);
-                for (LalrAction *cur = act; cur != NULL; cur = cur->next)
-                {
-                    if (cur->type == ACT_SHIFT)  fprintf(fp, "s%d", cur->value);
-                    if (cur->type == ACT_REDUCE) fprintf(fp, "r%d", cur->value);
-                    if (cur->type == ACT_ACCEPT) fprintf(fp, "ACC");
-                    if (cur->next)               fprintf(fp, " / ");
-                }
-                fprintf(fp, "</td>");
-            }
-        }
-        for (int nt = 0; nt < pTables->countNonTerminals; nt++)
-        {
-            int g = pLalr->gotoTable[st][nt];
-            if (g < 0) fprintf(fp, "<td class='cell-err'>·</td>");
-            else       fprintf(fp, "<td class='mono cell-goto'>%d</td>", g);
-        }
-        fprintf(fp, "</tr>\n");
-    }
-    fprintf(fp, "</table>\n</div>\n");
-    fprintf(fp, "</div>\n</body>\n</html>\n");
-    int err = ferror(fp);
-    if (fclose(fp) != 0 || err)
-    {
-        fprintf(stderr, "Error writing file '%s'.\n", szFileName);
-        return 0;
-    }
-    return 1;
+	for (int st = 0; st < pLalr->numStates; st++)
+	{
+		fprintf(fp, "<tr><td class='mono' align='center'>%d</td>", st);
+		for (int t = 0; t <= pTables->countTerminals; t++)
+		{
+			LalrAction *act = pLalr->actionTable[st][t];
+			if (!act)
+			{
+				fprintf(fp, "<td class='cell-err'>·</td>");
+			}
+			else
+			{
+				const char *cls = (act->next != NULL)		  ? "cell-conflict"
+								  : (act->type == ACT_SHIFT)  ? "cell-shift"
+								  : (act->type == ACT_REDUCE) ? "cell-reduce"
+															  : "cell-accept";
+				fprintf(fp, "<td class='mono %s'>", cls);
+				for (LalrAction *cur = act; cur != NULL; cur = cur->next)
+				{
+					if (cur->type == ACT_SHIFT)
+						fprintf(fp, "s%d", cur->value);
+					if (cur->type == ACT_REDUCE)
+						fprintf(fp, "r%d", cur->value);
+					if (cur->type == ACT_ACCEPT)
+						fprintf(fp, "ACC");
+					if (cur->next)
+						fprintf(fp, " / ");
+				}
+				fprintf(fp, "</td>");
+			}
+		}
+		for (int nt = 0; nt < pTables->countNonTerminals; nt++)
+		{
+			int g = pLalr->gotoTable[st][nt];
+			if (g < 0)
+				fprintf(fp, "<td class='cell-err'>·</td>");
+			else
+				fprintf(fp, "<td class='mono cell-goto'>%d</td>", g);
+		}
+		fprintf(fp, "</tr>\n");
+	}
+	fprintf(fp, "</table>\n</div>\n");
+	fprintf(fp, "</div>\n</body>\n</html>\n");
+	int err = ferror(fp);
+	if (fclose(fp) != 0 || err)
+	{
+		fprintf(stderr, "Error writing file '%s'.\n", szFileName);
+		return 0;
+	}
+	return 1;
 }
 
 int MakeLalrCFile(Tables *pTables, LalrTables *pLalr, const char *szFileName)
 {
-	if (!pLalr->isLALR1) { fprintf(stderr, "Cannot generate C parser: LALR(1) conflicts present.\n"); return 0; }
-	if (!pTables || pTables->countProds <= 0 || pTables->countNonTerminals <= 0) {
+	if (!pLalr->isLALR1)
+	{
+		fprintf(stderr, "Cannot generate C parser: LALR(1) conflicts present.\n");
+		return 0;
+	}
+	if (!pTables || pTables->countProds <= 0 || pTables->countNonTerminals <= 0)
+	{
 		fprintf(stderr, "Cannot generate C parser: empty grammar.\n");
 		return 0;
 	}
 	FILE *fp = fopen(szFileName, "wt");
-	if (!fp) { fprintf(stderr, "Error opening file '%s'.\n", szFileName); return 0; }
+	if (!fp)
+	{
+		fprintf(stderr, "Error opening file '%s'.\n", szFileName);
+		return 0;
+	}
 	int numT = pTables->countTerminals, numNT = pTables->countNonTerminals;
 
 	fprintf(fp, "/* LALR(1) parser with semantic actions - vlcGrammarTools */\n#include <stdio.h>\n#include <stdlib.h>\n\n");
@@ -1436,14 +1497,16 @@ int MakeLalrCFile(Tables *pTables, LalrTables *pLalr, const char *szFileName)
 
 	fprintf(fp, "#ifndef YYSTYPE\n#define YYSTYPE double\n#endif\n#ifndef YYSCAN_T\ntypedef void *yyscan_t;\n#endif\nint yylex(YYSTYPE *yylval_param, yyscan_t yyscanner);\nvoid yyerror(yyscan_t yyscanner, const char *s);\n\n");
 	fprintf(fp, "#define LALR_NUM_STATES %d\n#define LALR_NUM_TERMINALS %d\n#define LALR_NUM_NONTERM %d\n#define LALR_NUM_PRODUCTIONS %d\n#define LALR_TOKEN_DOLLAR %d\n\n",
-		pLalr->numStates, numT + 1, numNT, pTables->countProds, numT);
+			pLalr->numStates, numT + 1, numNT, pTables->countProds, numT);
 
 	fprintf(fp, "enum LalrTokens {\n");
-	for (int t = 0; t < numT; t++) {
+	for (int t = 0; t < numT; t++)
+	{
 		const char *lex = pTables->aTerminals[t].strLexeme;
 		if (IsValidCIdent(lex) && strcmp(lex, "EOF") != 0 && strncmp(lex, "SYM_", 4) != 0)
 			fprintf(fp, "\tTOK_%s = %d,\n", lex, t);
-		else {
+		else
+		{
 			fprintf(fp, "\tTOK_SYM_%d = %d, /* ", t, t);
 			PrintCSanitizedComment(fp, lex);
 			fprintf(fp, " */\n");
@@ -1464,19 +1527,31 @@ int MakeLalrCFile(Tables *pTables, LalrTables *pLalr, const char *szFileName)
 	for (int i = 0; i < pTables->countProds; i++)
 		fprintf(fp, "\t{ %d, %d }%s\n", pTables->aProds[i].aSymbols[0].id, pTables->aProds[i].count - 1, (i < pTables->countProds - 1) ? "," : "");
 	fprintf(fp, "};\n\nstatic const LalrCell actionTable[LALR_NUM_STATES][LALR_NUM_TERMINALS] = {\n");
-	for (int st = 0; st < pLalr->numStates; st++) {
+	for (int st = 0; st < pLalr->numStates; st++)
+	{
 		fprintf(fp, "\t{ ");
-		for (int t = 0; t <= numT; t++) {
+		for (int t = 0; t <= numT; t++)
+		{
 			LalrAction *a = pLalr->actionTable[st][t];
-			if (!a) fprintf(fp, "{ACT_ERR, 0}"); else fprintf(fp, "{%d, %d}", (int)a->type, a->value);
-			if (t < numT) fprintf(fp, ", ");
+			if (!a)
+				fprintf(fp, "{ACT_ERR, 0}");
+			else
+				fprintf(fp, "{%d, %d}", (int)a->type, a->value);
+			if (t < numT)
+				fprintf(fp, ", ");
 		}
 		fprintf(fp, " }%s\n", (st < pLalr->numStates - 1) ? "," : "");
 	}
 	fprintf(fp, "};\n\nstatic const int gotoTable[LALR_NUM_STATES][LALR_NUM_NONTERM] = {\n");
-	for (int st = 0; st < pLalr->numStates; st++) {
+	for (int st = 0; st < pLalr->numStates; st++)
+	{
 		fprintf(fp, "\t{ ");
-		for (int nt = 0; nt < numNT; nt++) { fprintf(fp, "%3d", pLalr->gotoTable[st][nt]); if (nt < numNT - 1) fprintf(fp, ", "); }
+		for (int nt = 0; nt < numNT; nt++)
+		{
+			fprintf(fp, "%3d", pLalr->gotoTable[st][nt]);
+			if (nt < numNT - 1)
+				fprintf(fp, ", ");
+		}
 		fprintf(fp, " }%s\n", (st < pLalr->numStates - 1) ? "," : "");
 	}
 
@@ -1506,7 +1581,8 @@ int MakeLalrCFile(Tables *pTables, LalrTables *pLalr, const char *szFileName)
 		if (pTables->aProds[i].strAction && *pTables->aProds[i].strAction)
 		{
 			int rlen = pTables->aProds[i].count - 1;
-			char fmt[64]; snprintf(fmt, sizeof(fmt), "valStack[top - %d + %%d]", rlen);
+			char fmt[64];
+			snprintf(fmt, sizeof(fmt), "valStack[top - %d + %%d]", rlen);
 			char *tr = TranslateSemanticAction(pTables->aProds[i].strAction, rlen, "yyval", fmt);
 			fprintf(fp, "\t\t\t\tcase %d: {\n%s\n\t\t\t\t\tbreak;\n\t\t\t\t}\n", i, tr ? tr : "");
 			free(tr);
@@ -1517,7 +1593,8 @@ int MakeLalrCFile(Tables *pTables, LalrTables *pLalr, const char *szFileName)
 	fprintf(fp, "\t\telse if (cell.type == ACT_ACCEPT) { if (pResult && top >= 1) *pResult = valStack[top]; free(stateStack); free(valStack); return 1; }\n");
 	fprintf(fp, "\t\telse { yyerror(yyscanner, \"Syntax error\"); free(stateStack); free(valStack); return 0; }\n\t}\n}\n");
 
-	if (pTables->strEpilogue && *pTables->strEpilogue) fprintf(fp, "\n/* --- Epilogue --- */\n%s\n", pTables->strEpilogue);
+	if (pTables->strEpilogue && *pTables->strEpilogue)
+		fprintf(fp, "\n/* --- Epilogue --- */\n%s\n", pTables->strEpilogue);
 	int err = ferror(fp);
 	if (fclose(fp) != 0 || err)
 	{

@@ -3,7 +3,7 @@
 
    Author: Vincenzo Lo Cicero.
    e-mail: vincenzolocicero68@gmail.com
-         
+
    This file is part of vlcGrammarTools.
 
    vlcGrammarTools is free software: you can redistribute it and/or modify
@@ -44,20 +44,20 @@ typedef enum tagTokenType
 	T_SCAN_ERROR,
 	T_UNKNOWN,
 	T_EOF,
-	T_COLON,			// ':'
-	T_SEMICOLON,		// ';'
-	T_ACTION,		// '{ ... }'
-	T_PROLOGUE,		// '%{ ... %}'
-	T_PERCENT_PERCENT,	// '%%'
-	T_VERTBAR,			// '|'
+	T_COLON,		   // ':'
+	T_SEMICOLON,	   // ';'
+	T_ACTION,		   // '{ ... }'
+	T_PROLOGUE,		   // '%{ ... %}'
+	T_PERCENT_PERCENT, // '%%'
+	T_VERTBAR,		   // '|'
 	T_TERMINAL,
 	T_NONTERMINAL
-}TokenTypeEnum;
+} TokenTypeEnum;
 
 typedef struct tagToken
 {
 	TokenTypeEnum Type;
-	
+
 	char szValue[512];
 
 	char lexeme[512]; // used only for numeric constants.

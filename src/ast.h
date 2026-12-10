@@ -31,7 +31,7 @@
 #define T_DOLLAR -2
 
 #define ARRAY_SIZE(Array) \
-   (sizeof(Array) / sizeof((Array)[0]))
+	(sizeof(Array) / sizeof((Array)[0]))
 
 typedef struct tagTerminalList
 {
@@ -94,16 +94,16 @@ typedef struct tagTables
 } Tables, *pTables;
 
 void FreeProblemList(ProblemList *first);
-ProblemList* NewNodeProblemList(ProblemList *Elem);
-ProblemList* AppendProblemList(ProblemList *Elem, ProblemList *first);
+ProblemList *NewNodeProblemList(ProblemList *Elem);
+ProblemList *AppendProblemList(ProblemList *Elem, ProblemList *first);
 
 void FreeTerminalList(TerminalList *first);
-TerminalList* NewNodeTerminalList(TerminalList *Elem);
-TerminalList* AppendTerminalList(TerminalList *Elem, TerminalList *first, int bNonEmpty);
+TerminalList *NewNodeTerminalList(TerminalList *Elem);
+TerminalList *AppendTerminalList(TerminalList *Elem, TerminalList *first, int bNonEmpty);
 
 void FreeProdsList(ProdsList *first);
-ProdsList* NewNodeProdsList(ProdsList *Elem);
-ProdsList* AppendProdsList(ProdsList *Elem, ProdsList *first);
+ProdsList *NewNodeProdsList(ProdsList *Elem);
+ProdsList *AppendProdsList(ProdsList *Elem, ProdsList *first);
 
 void InitTables(Tables *pTables);
 void PrintTables(Tables *pTables);
@@ -123,7 +123,7 @@ void MakeTableLL(Tables *pTables);
 
 int MakeHtmlFile(Tables *pTables, const char *szFileName);
 
-char* TranslateSemanticAction(const char *rawCode, int rhsLen, const char *lhsExpr, const char *rhsFmt);
+char *TranslateSemanticAction(const char *rawCode, int rhsLen, const char *lhsExpr, const char *rhsFmt);
 int MakeCFile(Tables *pTables, const char *szFileName);
 
 void PrintHtmlEscaped(FILE *fp, const char *s);

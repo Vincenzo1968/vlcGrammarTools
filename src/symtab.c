@@ -28,13 +28,13 @@
 
 static int htHash(const char *s);
 
-HashTable* htNewNode(char *Key)
+HashTable *htNewNode(char *Key)
 {
-	HashTable *n = (HashTable*)malloc(sizeof(HashTable));
+	HashTable *n = (HashTable *)malloc(sizeof(HashTable));
 	if (n == NULL)
 		return NULL;
 
-	n->Key = (char*)malloc(strlen(Key) + 1);
+	n->Key = (char *)malloc(strlen(Key) + 1);
 	if (n->Key == NULL)
 	{
 		free(n);
@@ -96,7 +96,7 @@ void htInsert(HashTable **pHashTable, char *Key)
 	}
 }
 
-void htFree(HashTable* first)
+void htFree(HashTable *first)
 {
 	HashTable *n1 = first, *n2;
 

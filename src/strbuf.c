@@ -38,17 +38,17 @@ void StrBufInit(StrBuf *sb)
 /* Makes room for n more characters plus the terminator */
 static int StrBufReserve(StrBuf *sb, size_t n)
 {
-	if ( n > SIZE_MAX - sb->len - 1 )
+	if (n > SIZE_MAX - sb->len - 1)
 		return 0;
 
 	size_t needed = sb->len + n + 1;
-	if ( needed <= sb->cap )
+	if (needed <= sb->cap)
 		return 1;
 
 	size_t newCap = (sb->cap > 0) ? sb->cap : 256;
-	while ( newCap < needed )
+	while (newCap < needed)
 	{
-		if ( newCap > SIZE_MAX / 2 )
+		if (newCap > SIZE_MAX / 2)
 		{
 			newCap = needed;
 			break;
@@ -57,7 +57,7 @@ static int StrBufReserve(StrBuf *sb, size_t n)
 	}
 
 	char *tmp = (char *)realloc(sb->data, newCap);
-	if ( !tmp )
+	if (!tmp)
 		return 0;
 
 	sb->data = tmp;
@@ -67,16 +67,16 @@ static int StrBufReserve(StrBuf *sb, size_t n)
 
 void StrBufAppendN(StrBuf *sb, const char *s, size_t n)
 {
-	if ( sb->failed )
+	if (sb->failed)
 		return;
 
-	if ( !StrBufReserve(sb, n) )
+	if (!StrBufReserve(sb, n))
 	{
 		sb->failed = 1;
 		return;
 	}
 
-	if ( n > 0 )
+	if (n > 0)
 		memcpy(sb->data + sb->len, s, n);
 	sb->len += n;
 	sb->data[sb->len] = '\0';
@@ -93,7 +93,7 @@ char *StrBufDetach(StrBuf *sb)
 	StrBufAppendN(sb, "", 0);
 
 	char *result = sb->data;
-	if ( sb->failed )
+	if (sb->failed)
 	{
 		free(result);
 		result = NULL;
